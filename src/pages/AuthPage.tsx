@@ -4,8 +4,74 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Loader2 } from "lucide-react";
+import { Heart, Loader2, Shield, RefreshCw, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+
+const ADMIN_EMAILS = ["kambaleushi@gmail.com", "softwaredevelopper@gmail.com"];
+
+const AdminOtpDebugPanel = () => {
+  const [debugEmail, setDebugEmail] = useState("");
+  const [otpStatus, setOtpStatus] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const checkOtp = async () => {
+    setChecking(true);
+    // Check if user exists in profiles
+    const { data } = await supabase
+      .from("profiles")
+      .select("email, created_at")
+      .eq("email", debugEmail.trim())
+      .maybeSingle();
+    
+    if (data) {
+      setOtpStatus(`User found: ${data.email} (joined ${new Date(data.created_at).toLocaleDateString()})`);
+    } else {
+      setOtpStatus("No OTP records found for this email");
+    }
+    setChecking(false);
+  };
+
+  return (
+    <div className="mt-6 p-5 rounded-xl border border-border bg-card/80 backdrop-blur">
+      <div className="flex items-center gap-2 mb-4">
+        <Shield className="h-5 w-5 text-primary" />
+        <span className="font-display font-bold text-foreground">Admin OTP Debug Panel</span>
+        <Badge variant="default" className="text-xs">Admin Only</Badge>
+      </div>
+      <div className="space-y-3">
+        <div>
+          <Label className="text-xs text-muted-foreground">Email</Label>
+          <Input
+            value={debugEmail}
+            onChange={(e) => setDebugEmail(e.target.value)}
+            placeholder="kambaleushi@gmail.com"
+            className="mt-1"
+          />
+        </div>
+        {otpStatus && (
+          <div className={`p-3 rounded-lg border text-sm ${
+            otpStatus.includes("No OTP") 
+              ? "border-destructive/30 bg-destructive/10 text-destructive" 
+              : "border-primary/30 bg-primary/10 text-foreground"
+          }`}>
+            {otpStatus.includes("No OTP") && <AlertTriangle className="h-4 w-4 inline mr-2" />}
+            {otpStatus}
+          </div>
+        )}
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={checkOtp}
+          disabled={!debugEmail.trim() || checking}
+        >
+          {checking ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+          Refresh Status
+        </Button>
+      </div>
+    </div>
+  );
+};
 
 const AuthPage = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -16,6 +82,8 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
+  const isAdminEmail = ADMIN_EMAILS.includes(email.trim().toLowerCase());
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -25,7 +93,14 @@ const AuthPage = () => {
       if (error) {
         toast({ title: "Login failed", description: error.message, variant: "destructive" });
       } else {
-        navigate("/dashboard");
+        // Check if admin to redirect
+        const { data: roles } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "");
+        
+        const isAdmin = roles?.some((r) => r.role === "admin");
+        navigate(isAdmin ? "/admin" : "/dashboard");
       }
     } else {
       const { error } = await supabase.auth.signUp({
@@ -39,10 +114,8 @@ const AuthPage = () => {
       if (error) {
         toast({ title: "Signup failed", description: error.message, variant: "destructive" });
       } else {
-        toast({
-          title: "Check your email",
-          description: "We sent you a confirmation link to verify your account.",
-        });
+        toast({ title: "Account created!", description: "You can now sign in." });
+        setIsLogin(true);
       }
     }
     setLoading(false);
@@ -91,6 +164,9 @@ const AuthPage = () => {
             {isLogin ? "Sign up" : "Sign in"}
           </button>
         </p>
+
+        {/* Admin OTP Debug Panel - only visible when admin email is entered */}
+        {isAdminEmail && <AdminOtpDebugPanel />}
       </div>
     </div>
   );
