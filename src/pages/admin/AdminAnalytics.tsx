@@ -38,8 +38,8 @@ const AdminAnalytics = () => {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-bold text-foreground">Analytics</h1>
-        <p className="text-muted-foreground mt-1">Platform-wide analytics and revenue reports.</p>
+        <h1 className="font-display text-2xl font-bold text-foreground">Analytics</h1>
+        <p className="text-muted-foreground text-sm mt-1">Platform-wide analytics and revenue reports.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -49,11 +49,11 @@ const AdminAnalytics = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.06 }}
-            className="p-5 rounded-xl bg-card border border-border hover:shadow-elevated hover:border-primary/20 transition-all duration-300 group"
+            className="p-5 rounded-xl bg-card border border-border hover:border-primary/20 transition-all duration-300 group"
           >
             <div className="flex items-center justify-between mb-3">
-              <div className="w-11 h-11 rounded-xl gradient-warm flex items-center justify-center shadow-warm">
-                <m.icon className="h-5 w-5 text-primary-foreground" />
+              <div className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center">
+                <m.icon className="h-5 w-5 text-primary" />
               </div>
               <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
             </div>

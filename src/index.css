@@ -139,3 +139,54 @@
     background-clip: text;
   }
 }
+
+/* ── Admin Panel Dark Theme ── */
+.admin-theme {
+  --background: 222 47% 7%;
+  --foreground: 48 100% 96%;
+
+  --card: 222 41% 10%;
+  --card-foreground: 48 100% 96%;
+
+  --popover: 222 41% 10%;
+  --popover-foreground: 48 100% 96%;
+
+  --primary: 45 100% 51%;
+  --primary-foreground: 222 47% 7%;
+
+  --secondary: 222 30% 16%;
+  --secondary-foreground: 48 80% 90%;
+
+  --muted: 222 25% 14%;
+  --muted-foreground: 220 15% 55%;
+
+  --accent: 45 90% 55%;
+  --accent-foreground: 222 47% 7%;
+
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 48 100% 96%;
+
+  --border: 222 20% 18%;
+  --input: 222 25% 16%;
+  --ring: 45 100% 51%;
+
+  --sidebar-background: 222 50% 5%;
+  --sidebar-foreground: 48 80% 90%;
+  --sidebar-primary: 45 100% 51%;
+  --sidebar-primary-foreground: 222 47% 7%;
+  --sidebar-accent: 222 35% 12%;
+  --sidebar-accent-foreground: 48 80% 90%;
+  --sidebar-border: 222 25% 14%;
+  --sidebar-ring: 45 100% 51%;
+
+  --gradient-warm: linear-gradient(135deg, hsl(45, 100%, 51%), hsl(35, 90%, 45%));
+  --shadow-warm: 0 4px 20px -4px hsl(45 100% 51% / 0.15);
+  --shadow-elevated: 0 8px 30px -8px hsl(222 47% 3% / 0.5);
+
+  --admin-card-bg: 222 38% 12%;
+  --admin-card-border: 222 20% 20%;
+  --admin-stat-icon: 45 100% 51%;
+  --admin-success: 142 71% 45%;
+  --admin-warning: 38 92% 50%;
+  --admin-info: 210 100% 56%;
+}

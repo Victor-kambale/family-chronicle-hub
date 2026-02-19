@@ -5,10 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Search, UserPlus, Trash2, Eye, EyeOff, RotateCcw, ShieldCheck, ShieldOff } from "lucide-react";
+import { Loader2, Search, ShieldCheck, ShieldOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
 
 interface UserProfile {
@@ -31,7 +29,6 @@ const AdminUsers = () => {
     setLoading(true);
     const { data: profiles } = await supabase.from("profiles").select("*");
     const { data: roles } = await supabase.from("user_roles").select("*");
-
     if (profiles) {
       const usersWithRoles = profiles.map((p) => ({
         ...p,
@@ -74,23 +71,19 @@ const AdminUsers = () => {
   });
 
   const adminCount = users.filter((u) => u.roles.includes("admin")).length;
-  const modCount = users.filter((u) => u.roles.includes("moderator")).length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold text-foreground">User Management</h1>
-          <p className="text-muted-foreground mt-1">Manage platform users, roles, and permissions.</p>
+          <h1 className="font-display text-2xl font-bold text-foreground">User Management</h1>
+          <p className="text-muted-foreground text-sm mt-1">Manage platform users, roles, and permissions.</p>
         </div>
         <div className="flex gap-2">
-          <Badge variant="default" className="px-3 py-1">
+          <Badge className="bg-primary/15 text-primary border-primary/30 px-3 py-1">
             <ShieldCheck className="h-3 w-3 mr-1" /> {adminCount} Admins
           </Badge>
-          <Badge variant="secondary" className="px-3 py-1">
-            {modCount} Moderators
-          </Badge>
-          <Badge variant="outline" className="px-3 py-1">
+          <Badge className="bg-muted text-muted-foreground border-border px-3 py-1">
             {users.length} Total
           </Badge>
         </div>
@@ -99,10 +92,10 @@ const AdminUsers = () => {
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+          <Input placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-muted/50 border-border" />
         </div>
         <Select value={filter} onValueChange={(v: any) => setFilter(v)}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 bg-muted/50 border-border">
             <SelectValue placeholder="Filter by role" />
           </SelectTrigger>
           <SelectContent>
@@ -117,40 +110,36 @@ const AdminUsers = () => {
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
       ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl border border-border bg-card overflow-hidden"
-        >
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-border bg-card overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Roles</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead>Change Role</TableHead>
-                <TableHead>Admin Actions</TableHead>
+              <TableRow className="border-border bg-muted/30">
+                <TableHead className="text-muted-foreground">Name</TableHead>
+                <TableHead className="text-muted-foreground">Email</TableHead>
+                <TableHead className="text-muted-foreground">Roles</TableHead>
+                <TableHead className="text-muted-foreground">Joined</TableHead>
+                <TableHead className="text-muted-foreground">Change Role</TableHead>
+                <TableHead className="text-muted-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((user) => {
                 const isAdmin = user.roles.includes("admin");
                 return (
-                  <TableRow key={user.id} className={isAdmin ? "bg-primary/5" : ""}>
-                    <TableCell className="font-medium">
+                  <TableRow key={user.id} className="border-border hover:bg-muted/20">
+                    <TableCell className="font-medium text-foreground">
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full gradient-warm flex items-center justify-center text-xs font-bold text-primary-foreground">
+                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground">
                           {(user.full_name || user.email).charAt(0).toUpperCase()}
                         </div>
                         {user.full_name || "—"}
                       </div>
                     </TableCell>
-                    <TableCell className="text-sm">{user.email}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{user.email}</TableCell>
                     <TableCell>
                       <div className="flex gap-1 flex-wrap">
                         {user.roles.map((r) => (
-                          <Badge key={r} variant={r === "admin" ? "default" : r === "moderator" ? "secondary" : "outline"}>
+                          <Badge key={r} className={r === "admin" ? "bg-primary/15 text-primary border-primary/30" : "bg-muted text-muted-foreground border-border"}>
                             {r === "admin" && <ShieldCheck className="h-3 w-3 mr-1" />}
                             {r}
                           </Badge>
@@ -165,7 +154,7 @@ const AdminUsers = () => {
                         defaultValue={isAdmin ? "admin" : user.roles.includes("moderator") ? "moderator" : "user"}
                         onValueChange={(val) => updateRole(user.user_id, val)}
                       >
-                        <SelectTrigger className="w-32">
+                        <SelectTrigger className="w-32 bg-muted/50 border-border">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -178,12 +167,12 @@ const AdminUsers = () => {
                     <TableCell>
                       <div className="flex gap-1">
                         {isAdmin ? (
-                          <Button size="sm" variant="ghost" onClick={() => removeAdminRole(user.user_id)} title="Remove Admin">
-                            <ShieldOff className="h-4 w-4 text-destructive" />
+                          <Button size="sm" variant="ghost" onClick={() => removeAdminRole(user.user_id)} className="hover:bg-destructive/15 hover:text-destructive">
+                            <ShieldOff className="h-4 w-4" />
                           </Button>
                         ) : (
-                          <Button size="sm" variant="ghost" onClick={() => grantAdminRole(user.user_id)} title="Grant Admin">
-                            <ShieldCheck className="h-4 w-4 text-primary" />
+                          <Button size="sm" variant="ghost" onClick={() => grantAdminRole(user.user_id)} className="hover:bg-primary/15 hover:text-primary">
+                            <ShieldCheck className="h-4 w-4" />
                           </Button>
                         )}
                       </div>

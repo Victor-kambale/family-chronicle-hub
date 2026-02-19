@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Trash2, Eye, EyeOff, Search, Plus } from "lucide-react";
+import { Loader2, Trash2, Eye, EyeOff, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { motion } from "framer-motion";
@@ -48,19 +48,19 @@ const AdminEvents = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold text-foreground">Event Management</h1>
-          <p className="text-muted-foreground mt-1">View, edit, hide, and manage all platform events.</p>
+          <h1 className="font-display text-2xl font-bold text-foreground">Event Management</h1>
+          <p className="text-muted-foreground text-sm mt-1">View, edit, hide, and manage all events.</p>
         </div>
-        <Badge variant="outline" className="px-3 py-1">{events.length} Events</Badge>
+        <Badge className="bg-muted text-foreground border-border px-3 py-1">{events.length} Events</Badge>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search events..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+          <Input placeholder="Search events..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-muted/50 border-border" />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 bg-muted/50 border-border">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
@@ -78,36 +78,38 @@ const AdminEvents = () => {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-border bg-card overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead>Title</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>RSVPs</TableHead>
-                <TableHead>Actions</TableHead>
+              <TableRow className="border-border bg-muted/30">
+                <TableHead className="text-muted-foreground">Title</TableHead>
+                <TableHead className="text-muted-foreground">Category</TableHead>
+                <TableHead className="text-muted-foreground">Date</TableHead>
+                <TableHead className="text-muted-foreground">Status</TableHead>
+                <TableHead className="text-muted-foreground">RSVPs</TableHead>
+                <TableHead className="text-muted-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((event) => (
-                <TableRow key={event.id}>
-                  <TableCell className="font-medium">{event.title}</TableCell>
-                  <TableCell><Badge variant="secondary">{event.category}</Badge></TableCell>
+                <TableRow key={event.id} className="border-border hover:bg-muted/20">
+                  <TableCell className="font-medium text-foreground">{event.title}</TableCell>
+                  <TableCell><Badge className="bg-muted text-muted-foreground border-border">{event.category}</Badge></TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {event.event_date ? new Date(event.event_date).toLocaleDateString() : "—"}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={event.status === "upcoming" ? "default" : event.status === "hidden" ? "outline" : "secondary"}>
-                      {event.status}
-                    </Badge>
+                    <Badge className={
+                      event.status === "upcoming" ? "bg-primary/15 text-primary border-primary/30" :
+                      event.status === "hidden" ? "bg-muted text-muted-foreground border-border" :
+                      "bg-[hsl(142,71%,45%)]/15 text-[hsl(142,71%,45%)] border-[hsl(142,71%,45%)]/30"
+                    }>{event.status}</Badge>
                   </TableCell>
-                  <TableCell>{event.rsvp_count}</TableCell>
+                  <TableCell className="text-foreground">{event.rsvp_count}</TableCell>
                   <TableCell>
                     <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => toggleStatus(event.id, event.status)} title={event.status === "hidden" ? "Show" : "Hide"}>
-                        {event.status === "hidden" ? <Eye className="h-4 w-4 text-primary" /> : <EyeOff className="h-4 w-4 text-muted-foreground" />}
+                      <Button variant="ghost" size="icon" onClick={() => toggleStatus(event.id, event.status)} className="hover:bg-primary/15 hover:text-primary">
+                        {event.status === "hidden" ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                       </Button>
-                      <Button variant="ghost" size="icon" onClick={() => deleteEvent(event.id)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                      <Button variant="ghost" size="icon" onClick={() => deleteEvent(event.id)} className="hover:bg-destructive/15 hover:text-destructive">
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </TableCell>
