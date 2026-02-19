@@ -11,8 +11,8 @@ const AdminContent = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold text-foreground">Content Moderation</h1>
-        <p className="text-muted-foreground mt-1">Review and moderate user-generated content.</p>
+        <h1 className="font-display text-2xl font-bold text-foreground">Content Moderation</h1>
+        <p className="text-muted-foreground text-sm mt-1">Review and moderate user-generated content.</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -22,10 +22,10 @@ const AdminContent = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.08 }}
-            className="p-6 rounded-xl border border-border bg-card hover:shadow-elevated hover:border-primary/20 transition-all duration-300 text-center"
+            className="p-6 rounded-xl border border-border bg-card hover:border-primary/20 transition-all duration-300 text-center"
           >
-            <div className="w-12 h-12 rounded-xl gradient-warm flex items-center justify-center mx-auto mb-4 shadow-warm">
-              <tool.icon className="h-6 w-6 text-primary-foreground" />
+            <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center mx-auto mb-4">
+              <tool.icon className="h-6 w-6 text-primary" />
             </div>
             <h3 className="font-display text-lg font-semibold text-foreground mb-1">{tool.label}</h3>
             <p className="text-sm text-muted-foreground mb-3">{tool.description}</p>

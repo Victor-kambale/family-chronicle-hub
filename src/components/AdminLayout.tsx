@@ -2,16 +2,17 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, BarChart3,
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
-  Bell, Settings, Search
+  Bell, Search, DollarSign, Globe, Sun
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 
 const adminNavItems = [
   { to: "/admin", icon: LayoutDashboard, label: "Overview", end: true },
-  { to: "/admin/users", icon: Users, label: "User Management" },
+  { to: "/admin/users", icon: Users, label: "Customers" },
   { to: "/admin/events", icon: Calendar, label: "Events" },
   { to: "/admin/transactions", icon: CreditCard, label: "Transactions" },
   { to: "/admin/withdrawals", icon: AlertTriangle, label: "Withdrawals" },
@@ -30,19 +31,21 @@ const AdminLayout = () => {
   ) ?? adminNavItems[0];
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="admin-theme flex h-screen bg-background overflow-hidden">
+      {/* Mobile overlay */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-foreground/40 backdrop-blur-sm z-40 md:hidden"
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden"
             onClick={() => setMobileOpen(false)}
           />
         )}
       </AnimatePresence>
 
+      {/* Sidebar */}
       <aside
         className={`fixed md:relative z-50 h-full bg-sidebar text-sidebar-foreground transition-all duration-300 flex flex-col border-r border-sidebar-border ${
           collapsed ? "w-[72px]" : "w-64"
@@ -52,15 +55,18 @@ const AdminLayout = () => {
         <div className="flex items-center justify-between h-16 px-4 border-b border-sidebar-border">
           {!collapsed && (
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg gradient-warm flex items-center justify-center">
-                <Shield className="h-4 w-4 text-primary-foreground" />
+              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
+                <Shield className="h-5 w-5 text-primary-foreground" />
               </div>
-              <span className="font-display text-lg font-bold tracking-tight">Admin</span>
+              <div>
+                <span className="font-display text-base font-bold tracking-tight text-sidebar-foreground">FYATU</span>
+                <p className="text-[10px] text-sidebar-foreground/40 leading-none">Admin Panel</p>
+              </div>
             </div>
           )}
           {collapsed && (
-            <div className="w-8 h-8 rounded-lg gradient-warm flex items-center justify-center mx-auto">
-              <Shield className="h-4 w-4 text-primary-foreground" />
+            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center mx-auto">
+              <Shield className="h-5 w-5 text-primary-foreground" />
             </div>
           )}
           <button
@@ -71,11 +77,18 @@ const AdminLayout = () => {
           </button>
         </div>
 
+        {/* Test Mode Badge */}
+        {!collapsed && (
+          <div className="px-3 pt-3">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sidebar-accent border border-sidebar-border">
+              <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+              <span className="text-xs font-medium text-sidebar-foreground/70">Test Mode</span>
+            </div>
+          </div>
+        )}
+
         {/* Navigation */}
         <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
-          {!collapsed && (
-            <p className="text-[10px] uppercase tracking-widest text-sidebar-foreground/40 px-3 mb-2 font-semibold">Navigation</p>
-          )}
           {adminNavItems.map((item) => (
             <NavLink
               key={item.to}
@@ -85,15 +98,15 @@ const AdminLayout = () => {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 group relative ${
                   isActive
-                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-warm"
-                    : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20"
+                    : "text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                 } ${collapsed ? "justify-center px-2" : ""}`
               }
             >
               <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
               {!collapsed && <span>{item.label}</span>}
               {collapsed && (
-                <span className="absolute left-full ml-2 px-2 py-1 rounded-md bg-foreground text-background text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
+                <span className="absolute left-full ml-2 px-2.5 py-1.5 rounded-md bg-card text-foreground text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 border border-border shadow-elevated">
                   {item.label}
                 </span>
               )}
@@ -104,19 +117,19 @@ const AdminLayout = () => {
         {/* User section */}
         <div className="p-3 border-t border-sidebar-border space-y-2">
           <div className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}>
-            <div className="w-9 h-9 rounded-full gradient-warm flex items-center justify-center text-xs font-bold text-primary-foreground ring-2 ring-sidebar-primary/30">
+            <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground">
               {(user?.email ?? "A").charAt(0).toUpperCase()}
             </div>
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold truncate text-sidebar-foreground">Admin</p>
-                <p className="text-[11px] text-sidebar-foreground/40 truncate">{user?.email}</p>
+                <p className="text-sm font-semibold truncate text-sidebar-foreground">{user?.email?.split("@")[0]}</p>
+                <p className="text-[10px] text-sidebar-foreground/40 truncate">Super Admin</p>
               </div>
             )}
           </div>
           <button
             onClick={signOut}
-            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/60 hover:bg-destructive/10 hover:text-destructive transition-colors w-full ${collapsed ? "justify-center px-2" : ""}`}
+            className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/50 hover:bg-destructive/15 hover:text-destructive transition-colors w-full ${collapsed ? "justify-center px-2" : ""}`}
           >
             <LogOut className="h-4 w-4" />
             {!collapsed && <span>Sign Out</span>}
@@ -126,25 +139,54 @@ const AdminLayout = () => {
 
       {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 border-b border-border flex items-center px-4 md:px-6 bg-background/80 backdrop-blur-sm sticky top-0 z-30">
+        {/* Top header bar */}
+        <header className="h-16 border-b border-border flex items-center px-4 md:px-6 bg-card/50 backdrop-blur-md sticky top-0 z-30">
           <button
             onClick={() => setMobileOpen(true)}
             className="md:hidden p-2 rounded-md hover:bg-muted transition-colors mr-3"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <currentPage.icon className="h-5 w-5 text-primary" />
-            <h2 className="font-display text-lg font-semibold text-foreground">{currentPage.label}</h2>
+
+          {/* Search */}
+          <div className="relative hidden md:flex items-center">
+            <Search className="absolute left-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search pages..."
+              className="pl-10 w-64 bg-muted/50 border-border/50 text-foreground placeholder:text-muted-foreground focus:bg-muted"
+            />
+            <kbd className="absolute right-3 text-[10px] text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border">⌘K</kbd>
           </div>
+
           <div className="flex-1" />
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-3">
+            {/* Limited Access Badge */}
+            <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-xs gap-1 hidden sm:flex">
+              <AlertTriangle className="h-3 w-3" />
+              Limited Access
+            </Badge>
+
+            {/* Notifications */}
             <button className="p-2 rounded-lg hover:bg-muted transition-colors relative">
               <Bell className="h-5 w-5 text-muted-foreground" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-destructive rounded-full" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full" />
             </button>
+
+            {/* Language */}
+            <button className="p-2 rounded-lg hover:bg-muted transition-colors hidden sm:flex items-center gap-1.5">
+              <Globe className="h-4 w-4 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground">English</span>
+            </button>
+
+            {/* View Site */}
+            <a href="/" className="text-xs text-primary font-medium hover:underline hidden sm:block">
+              View Site
+            </a>
           </div>
         </header>
+
+        {/* Page content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
           <Outlet />
         </main>
