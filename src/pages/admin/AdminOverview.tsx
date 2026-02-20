@@ -7,6 +7,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import AdminActivityFeed from "@/components/admin/AdminActivityFeed";
 
 const AdminOverview = () => {
   const { user } = useAuth();
@@ -202,6 +203,9 @@ const AdminOverview = () => {
           </div>
         </motion.div>
       </div>
+
+      {/* Activity Feed */}
+      <AdminActivityFeed />
     </div>
   );
 };

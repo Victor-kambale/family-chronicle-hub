@@ -21,6 +21,7 @@ import AdminTransactions from "./pages/admin/AdminTransactions";
 import AdminWithdrawals from "./pages/admin/AdminWithdrawals";
 import AdminContent from "./pages/admin/AdminContent";
 import AdminAnalytics from "./pages/admin/AdminAnalytics";
+import AdminPaymentMethods from "./pages/admin/AdminPaymentMethods";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +48,7 @@ const App = () => (
               <Route path="transactions" element={<AdminTransactions />} />
               <Route path="withdrawals" element={<AdminWithdrawals />} />
               <Route path="content" element={<AdminContent />} />
+              <Route path="payments" element={<AdminPaymentMethods />} />
               <Route path="analytics" element={<AdminAnalytics />} />
             </Route>
             <Route path="*" element={<NotFound />} />
