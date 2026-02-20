@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_logs: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json | null
+          id: string
+          target_id: string | null
+          target_type: string | null
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_type?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          target_id?: string | null
+          target_type?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           category: string | null
@@ -55,6 +85,51 @@ export type Database = {
           rsvp_count?: number | null
           status?: string | null
           title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_methods: {
+        Row: {
+          config: Json | null
+          created_at: string
+          created_by: string
+          display_order: number | null
+          id: string
+          is_active: boolean
+          is_hidden: boolean
+          name: string
+          provider: string
+          qr_image_url: string | null
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          config?: Json | null
+          created_at?: string
+          created_by: string
+          display_order?: number | null
+          id?: string
+          is_active?: boolean
+          is_hidden?: boolean
+          name: string
+          provider: string
+          qr_image_url?: string | null
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          config?: Json | null
+          created_at?: string
+          created_by?: string
+          display_order?: number | null
+          id?: string
+          is_active?: boolean
+          is_hidden?: boolean
+          name?: string
+          provider?: string
+          qr_image_url?: string | null
+          type?: string
           updated_at?: string
         }
         Relationships: []

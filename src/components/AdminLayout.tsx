@@ -2,13 +2,14 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, BarChart3,
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
-  Bell, Search, DollarSign, Globe, Sun
+  Bell, Search, DollarSign, Globe, Sun, Wallet
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import AdminOnboardingTour from "@/components/admin/AdminOnboardingTour";
 
 const adminNavItems = [
   { to: "/admin", icon: LayoutDashboard, label: "Overview", end: true },
@@ -16,6 +17,7 @@ const adminNavItems = [
   { to: "/admin/events", icon: Calendar, label: "Events" },
   { to: "/admin/transactions", icon: CreditCard, label: "Transactions" },
   { to: "/admin/withdrawals", icon: AlertTriangle, label: "Withdrawals" },
+  { to: "/admin/payments", icon: Wallet, label: "Payment Methods" },
   { to: "/admin/content", icon: FileText, label: "Content Moderation" },
   { to: "/admin/analytics", icon: BarChart3, label: "Analytics" },
 ];
@@ -191,6 +193,9 @@ const AdminLayout = () => {
           <Outlet />
         </main>
       </div>
+
+      {/* Onboarding Tour */}
+      <AdminOnboardingTour />
     </div>
   );
 };
