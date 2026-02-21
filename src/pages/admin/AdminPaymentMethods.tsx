@@ -34,6 +34,7 @@ interface PaymentMethod {
 const providers = [
   { value: "stripe", label: "Stripe", icon: CreditCard },
   { value: "paypal", label: "PayPal", icon: CreditCard },
+  { value: "bank", label: "Bank Transfer", icon: CreditCard },
   { value: "wechat", label: "WeChat Pay", icon: QrCode },
   { value: "alipay", label: "Alipay", icon: QrCode },
   { value: "unionpay", label: "UnionPay", icon: QrCode },
@@ -45,6 +46,7 @@ const types = [
   { value: "gateway", label: "Payment Gateway" },
   { value: "qr_code", label: "QR Code" },
   { value: "mobile_money", label: "Mobile Money" },
+  { value: "bank", label: "Bank Transfer" },
 ];
 
 const AdminPaymentMethods = () => {
