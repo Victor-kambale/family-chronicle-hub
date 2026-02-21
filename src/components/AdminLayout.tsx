@@ -2,14 +2,16 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, BarChart3,
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
-  Bell, Search, DollarSign, Globe, Sun, Wallet
+  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import AdminOnboardingTour from "@/components/admin/AdminOnboardingTour";
+import { AdminThemeProvider, useAdminTheme } from "@/hooks/useAdminTheme";
 
 const adminNavItems = [
   { to: "/admin", icon: LayoutDashboard, label: "Overview", end: true },
@@ -22,18 +24,19 @@ const adminNavItems = [
   { to: "/admin/analytics", icon: BarChart3, label: "Analytics" },
 ];
 
-const AdminLayout = () => {
+const AdminLayoutInner = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, signOut } = useAuth();
   const location = useLocation();
+  const { mode, toggle } = useAdminTheme();
 
   const currentPage = adminNavItems.find(
     (item) => item.end ? location.pathname === item.to : location.pathname.startsWith(item.to) && item.to !== "/admin"
   ) ?? adminNavItems[0];
 
   return (
-    <div className="admin-theme flex h-screen bg-background overflow-hidden">
+    <div className={`${mode === "dark" ? "admin-theme" : "admin-light-theme"} flex h-screen bg-background overflow-hidden`}>
       {/* Mobile overlay */}
       <AnimatePresence>
         {mobileOpen && (
@@ -162,12 +165,17 @@ const AdminLayout = () => {
 
           <div className="flex-1" />
 
-          <div className="flex items-center gap-3">
-            {/* Limited Access Badge */}
-            <Badge className="bg-destructive/20 text-destructive border-destructive/30 text-xs gap-1 hidden sm:flex">
-              <AlertTriangle className="h-3 w-3" />
-              Limited Access
-            </Badge>
+          <div className="flex items-center gap-2">
+            {/* Theme toggle */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggle}
+              className="rounded-lg hover:bg-muted"
+              title={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {mode === "dark" ? <Sun className="h-4 w-4 text-primary" /> : <Moon className="h-4 w-4 text-muted-foreground" />}
+            </Button>
 
             {/* Notifications */}
             <button className="p-2 rounded-lg hover:bg-muted transition-colors relative">
@@ -199,5 +207,11 @@ const AdminLayout = () => {
     </div>
   );
 };
+
+const AdminLayout = () => (
+  <AdminThemeProvider>
+    <AdminLayoutInner />
+  </AdminThemeProvider>
+);
 
 export default AdminLayout;

@@ -190,3 +190,47 @@
   --admin-warning: 38 92% 50%;
   --admin-info: 210 100% 56%;
 }
+
+/* ── Admin Panel Light Theme ── */
+.admin-light-theme {
+  --background: 220 20% 97%;
+  --foreground: 222 47% 11%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+
+  --primary: 45 100% 42%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 220 14% 92%;
+  --secondary-foreground: 222 47% 11%;
+
+  --muted: 220 14% 95%;
+  --muted-foreground: 220 10% 46%;
+
+  --accent: 45 90% 48%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 220 13% 88%;
+  --input: 220 13% 88%;
+  --ring: 45 100% 42%;
+
+  --sidebar-background: 222 40% 14%;
+  --sidebar-foreground: 48 80% 90%;
+  --sidebar-primary: 45 100% 51%;
+  --sidebar-primary-foreground: 222 47% 7%;
+  --sidebar-accent: 222 35% 20%;
+  --sidebar-accent-foreground: 48 80% 90%;
+  --sidebar-border: 222 25% 18%;
+  --sidebar-ring: 45 100% 51%;
+
+  --gradient-warm: linear-gradient(135deg, hsl(45, 100%, 42%), hsl(35, 90%, 40%));
+  --shadow-warm: 0 4px 20px -4px hsl(45 100% 42% / 0.15);
+  --shadow-elevated: 0 4px 20px -4px hsl(220 20% 10% / 0.08);
+}
