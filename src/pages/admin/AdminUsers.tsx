@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Search, ShieldCheck, ShieldOff, Trash2, RotateCcw, Users, Archive } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { motion } from "framer-motion";
+import { playNotificationSound, playSuccessSound } from "@/lib/sounds";
 
 interface UserProfile {
   id: string;
@@ -74,10 +75,18 @@ const AdminUsers = () => {
   }, []);
 
   const updateRole = async (userId: string, newRole: string) => {
+    const user = users.find((u) => u.user_id === userId);
     await supabase.from("user_roles").delete().eq("user_id", userId).neq("role", "user");
     if (newRole !== "user") {
       await supabase.from("user_roles").insert({ user_id: userId, role: newRole as any });
     }
+    playNotificationSound();
+    // Send notification email
+    try {
+      await supabase.functions.invoke("send-notification-email", {
+        body: { type: "role_change", email: user?.email, details: { newRole } },
+      });
+    } catch {}
     toast({ title: "Role updated", description: `User role changed to ${newRole}` });
     fetchUsers();
   };
@@ -93,6 +102,7 @@ const AdminUsers = () => {
         removed_at: new Date().toISOString(),
       });
     }
+    playNotificationSound();
     toast({ title: "Admin role removed" });
     fetchUsers();
   };
@@ -107,6 +117,7 @@ const AdminUsers = () => {
     setDeletedLoading(true);
     await supabase.from("user_roles").insert({ user_id: userId, role: "admin" as any });
     removeFromDeleted(userId);
+    playSuccessSound();
     toast({ title: "Admin restored!", description: "Admin role has been re-granted." });
     fetchUsers();
     setDeletedLoading(false);
