@@ -42,14 +42,50 @@ serve(async (req) => {
       });
     }
 
-    // In production, integrate with an email service (Resend, SendGrid, etc.)
-    // For now, we log and confirm the notification was processed
+    // Send actual email via Resend if API key is configured
+    const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const emailContent = getEmailContent(type, details);
+    let emailSent = false;
+
+    if (resendApiKey && email) {
+      try {
+        const res = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${resendApiKey}`,
+          },
+          body: JSON.stringify({
+            from: "FYATU <notifications@fyatu.com>",
+            to: [email],
+            subject: emailContent.subject,
+            html: `
+              <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                <h2 style="color: #1a1a2e;">${emailContent.subject}</h2>
+                <p style="color: #333; line-height: 1.6;">${emailContent.body}</p>
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                <p style="color: #999; font-size: 12px;">This email was sent from FYATU. Please do not reply to this email.</p>
+              </div>
+            `,
+          }),
+        });
+        emailSent = res.ok;
+        if (!res.ok) {
+          const errBody = await res.text();
+          console.error("Resend error:", errBody);
+        }
+      } catch (e) {
+        console.error("Email send error:", e.message);
+      }
+    } else {
+      console.log("RESEND_API_KEY not set, skipping email delivery. Preview:", emailContent);
+    }
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Notification email queued for ${email}`,
+        emailSent,
+        message: emailSent ? `Email sent to ${email}` : `Notification logged (email delivery requires RESEND_API_KEY)`,
         preview: emailContent,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
@@ -67,7 +103,7 @@ function getEmailContent(type: string, details: Record<string, any>) {
     case "payment_success":
       return {
         subject: `Payment Confirmed - $${details.amount} USD`,
-        body: `Your payment of $${details.amount} for "${details.title}" has been successfully processed. Transaction type: ${details.paymentType}. Thank you for your support!`,
+        body: `Your payment of $${details.amount} for "${details.title}" has been successfully processed via ${details.paymentType}. Thank you for your support!`,
       };
     case "role_change":
       return {
