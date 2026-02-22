@@ -1,9 +1,16 @@
 import { CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { playSuccessSound } from "@/lib/sounds";
 
 const PaymentSuccessPage = () => {
   const navigate = useNavigate();
+
+  useEffect(() => {
+    playSuccessSound();
+  }, []);
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="text-center max-w-md">
