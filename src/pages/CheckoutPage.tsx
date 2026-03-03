@@ -141,6 +141,16 @@ const CheckoutPage = () => {
     }
     setLoading(true);
     await new Promise((r) => setTimeout(r, 2000));
+    if (user) {
+      await supabase.from("transactions").insert({
+        user_id: user.id, amount: parseFloat(amount), type, status: "pending_verification",
+        description: `${title} via Mobile Money`, reference: `mm-${Date.now()}`, currency: "USD",
+      });
+      await supabase.from("activity_logs").insert({
+        user_id: user.id, action: "mobile_money_payment", target_type: "transaction",
+        details: { amount, title, phone },
+      });
+    }
     playSuccessSound();
     sendNotificationEmail("payment_success", { amount, title, paymentType: "Mobile Money" });
     toast({ title: "Payment confirmed!", description: "Your mobile money payment has been processed." });
@@ -151,6 +161,16 @@ const CheckoutPage = () => {
   const handleBankTransfer = async () => {
     setLoading(true);
     await new Promise((r) => setTimeout(r, 1500));
+    if (user) {
+      await supabase.from("transactions").insert({
+        user_id: user.id, amount: parseFloat(amount), type, status: "pending_verification",
+        description: `${title} via Bank Transfer`, reference: `bank-${Date.now()}`, currency: "USD",
+      });
+      await supabase.from("activity_logs").insert({
+        user_id: user.id, action: "bank_transfer_submitted", target_type: "transaction",
+        details: { amount, title, bankName },
+      });
+    }
     playSuccessSound();
     sendNotificationEmail("payment_success", { amount, title, paymentType: "Bank Transfer" });
     toast({ title: "Bank transfer initiated!", description: "Please complete the transfer using the provided details." });
@@ -285,9 +305,9 @@ const CheckoutPage = () => {
             {tab === "qr" && (
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">
-                  Scan a QR code to pay with WeChat, Alipay, Cash App, or other supported wallets.
+                  Scan a QR code to pay with WeChat, Alipay, Cash App, UnionPay, or other supported wallets.
                 </p>
-                {qrMethods.filter((m) => m.type === "qr_code" && m.qr_image_url).length === 0 ? (
+                {qrMethods.filter((m) => m.qr_image_url).length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground text-sm">
                     <QrCode className="h-10 w-10 mx-auto mb-2 opacity-30" />
                     No QR payment methods available yet.
@@ -312,12 +332,40 @@ const CheckoutPage = () => {
                   <div className="text-center p-4 rounded-xl bg-muted/30 border border-border">
                     <img src={selectedQr.qr_image_url!} alt={selectedQr.name} className="w-48 h-48 mx-auto rounded-xl object-contain" />
                     <p className="text-sm text-foreground font-medium mt-3">Scan to pay ${amount} via {selectedQr.name}</p>
-                    <Button className="mt-3" size="sm" onClick={() => {
-                      playSuccessSound();
-                      sendNotificationEmail("payment_success", { amount, title, paymentType: selectedQr.name });
-                      toast({ title: "Payment submitted", description: "We'll verify your payment shortly." });
-                    }}>
-                      <CheckCircle className="h-4 w-4 mr-1" /> I've Paid
+                    <Button className="mt-3" size="sm" onClick={async () => {
+                      setLoading(true);
+                      try {
+                        // Record transaction in database
+                        if (user) {
+                          await supabase.from("transactions").insert({
+                            user_id: user.id,
+                            amount: parseFloat(amount),
+                            type: type,
+                            status: "pending_verification",
+                            description: `${title} via ${selectedQr.name}`,
+                            reference: `qr-${selectedQr.provider}-${Date.now()}`,
+                            currency: "USD",
+                          });
+                          // Log activity
+                          await supabase.from("activity_logs").insert({
+                            user_id: user.id,
+                            action: "qr_payment_submitted",
+                            target_type: "transaction",
+                            details: { amount, title, provider: selectedQr.provider, method: selectedQr.name },
+                          });
+                        }
+                        playSuccessSound();
+                        sendNotificationEmail("payment_success", { amount, title, paymentType: selectedQr.name });
+                        toast({ title: "Payment submitted!", description: "We'll verify your payment shortly." });
+                        navigate("/payment-success");
+                      } catch (err: any) {
+                        playErrorSound();
+                        toast({ title: "Error", description: err.message, variant: "destructive" });
+                      }
+                      setLoading(false);
+                    }} disabled={loading}>
+                      {loading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-1" />}
+                      I've Paid
                     </Button>
                   </div>
                 )}
