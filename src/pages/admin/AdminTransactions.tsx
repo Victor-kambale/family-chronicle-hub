@@ -2,28 +2,45 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, Search, CheckCircle, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 
 const AdminTransactions = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetch = async () => {
-      const { data } = await supabase
-        .from("transactions")
-        .select("*, profiles!transactions_user_id_fkey(email, full_name)")
-        .order("created_at", { ascending: false });
-      setTransactions(data ?? []);
-      setLoading(false);
-    };
-    fetch();
-  }, []);
+  const fetchTransactions = async () => {
+    const { data } = await supabase
+      .from("transactions")
+      .select("*, profiles!transactions_user_id_fkey(email, full_name)")
+      .order("created_at", { ascending: false });
+    setTransactions(data ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchTransactions(); }, []);
+
+  const handleUpdateStatus = async (id: string, newStatus: "completed" | "failed") => {
+    setActionLoading(id);
+    const { error } = await supabase
+      .from("transactions")
+      .update({ status: newStatus })
+      .eq("id", id);
+    if (error) {
+      toast.error("Failed to update transaction");
+    } else {
+      toast.success(`Transaction ${newStatus === "completed" ? "approved" : "rejected"}`);
+      await fetchTransactions();
+    }
+    setActionLoading(null);
+  };
 
   const filtered = transactions.filter((t) => {
     const name = (t.profiles as any)?.full_name || (t.profiles as any)?.email || "";
@@ -33,13 +50,27 @@ const AdminTransactions = () => {
   });
 
   const totalAmount = filtered.reduce((s, t) => s + Number(t.amount), 0);
+  const pendingCount = transactions.filter(t => t.status === "pending_verification" || t.status === "pending").length;
+
+  const statusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      completed: "bg-[hsl(142,71%,45%)]/15 text-[hsl(142,71%,45%)] border-[hsl(142,71%,45%)]/30",
+      pending: "bg-primary/15 text-primary border-primary/30",
+      pending_verification: "bg-[hsl(38,92%,50%)]/15 text-[hsl(38,92%,50%)] border-[hsl(38,92%,50%)]/30",
+      failed: "bg-destructive/15 text-destructive border-destructive/30",
+    };
+    return styles[status] || styles.pending;
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Transaction History</h1>
-          <p className="text-muted-foreground text-sm mt-1">Track all financial activities.</p>
+          <p className="text-muted-foreground text-sm mt-1">
+            Track all financial activities.
+            {pendingCount > 0 && <span className="ml-2 text-[hsl(38,92%,50%)] font-medium">{pendingCount} awaiting review</span>}
+          </p>
         </div>
         <Badge className="bg-muted text-foreground border-border px-3 py-1 font-mono">
           Total: ${totalAmount.toFixed(2)}
@@ -52,14 +83,15 @@ const AdminTransactions = () => {
           <Input placeholder="Search transactions..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-muted/50 border-border" />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-40 bg-muted/50 border-border">
+          <SelectTrigger className="w-48 bg-muted/50 border-border">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="failed">Failed</SelectItem>
+            <SelectItem value="pending_verification">Pending Verification</SelectItem>
+            <SelectItem value="failed">Failed / Rejected</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -77,6 +109,7 @@ const AdminTransactions = () => {
                 <TableHead className="text-muted-foreground">Status</TableHead>
                 <TableHead className="text-muted-foreground">Description</TableHead>
                 <TableHead className="text-muted-foreground">Date</TableHead>
+                <TableHead className="text-muted-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -86,18 +119,42 @@ const AdminTransactions = () => {
                   <TableCell><Badge className="bg-muted text-muted-foreground border-border">{t.type}</Badge></TableCell>
                   <TableCell className="font-mono font-semibold text-primary">${Number(t.amount).toFixed(2)}</TableCell>
                   <TableCell>
-                    <Badge className={
-                      t.status === "completed" ? "bg-[hsl(142,71%,45%)]/15 text-[hsl(142,71%,45%)] border-[hsl(142,71%,45%)]/30" :
-                      t.status === "pending" ? "bg-primary/15 text-primary border-primary/30" :
-                      "bg-destructive/15 text-destructive border-destructive/30"
-                    }>{t.status}</Badge>
+                    <Badge className={statusBadge(t.status)}>{t.status === "pending_verification" ? "Awaiting Review" : t.status}</Badge>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground max-w-48 truncate">{t.description || "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</TableCell>
+                  <TableCell>
+                    {(t.status === "pending_verification" || t.status === "pending") ? (
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 px-2 text-[hsl(142,71%,45%)] hover:bg-[hsl(142,71%,45%)]/10"
+                          disabled={actionLoading === t.id}
+                          onClick={() => handleUpdateStatus(t.id, "completed")}
+                        >
+                          {actionLoading === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                          <span className="ml-1 hidden sm:inline">Approve</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 px-2 text-destructive hover:bg-destructive/10"
+                          disabled={actionLoading === t.id}
+                          onClick={() => handleUpdateStatus(t.id, "failed")}
+                        >
+                          <XCircle className="h-4 w-4" />
+                          <span className="ml-1 hidden sm:inline">Reject</span>
+                        </Button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
               {filtered.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">No transactions yet</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No transactions yet</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
