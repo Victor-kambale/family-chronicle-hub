@@ -151,8 +151,9 @@ const CheckoutPage = () => {
         details: { amount, title, phone },
       });
     }
+    // Notify admins about pending transaction
+    sendNotificationEmail("pending_transaction", { amount, title, paymentType: "Mobile Money", reference: `mm-${Date.now()}` });
     playSuccessSound();
-    sendNotificationEmail("payment_success", { amount, title, paymentType: "Mobile Money" });
     toast({ title: "Payment confirmed!", description: "Your mobile money payment has been processed." });
     setLoading(false);
     navigate("/payment-success");
@@ -171,8 +172,9 @@ const CheckoutPage = () => {
         details: { amount, title, bankName },
       });
     }
+    // Notify admins about pending transaction
+    sendNotificationEmail("pending_transaction", { amount, title, paymentType: "Bank Transfer", reference: `bank-${Date.now()}` });
     playSuccessSound();
-    sendNotificationEmail("payment_success", { amount, title, paymentType: "Bank Transfer" });
     toast({ title: "Bank transfer initiated!", description: "Please complete the transfer using the provided details." });
     setLoading(false);
   };
@@ -354,8 +356,12 @@ const CheckoutPage = () => {
                             details: { amount, title, provider: selectedQr.provider, method: selectedQr.name },
                           });
                         }
+                        // Notify admins about pending transaction
+                        sendNotificationEmail("pending_transaction", {
+                          amount, title, paymentType: selectedQr.name,
+                          reference: `qr-${selectedQr.provider}-${Date.now()}`,
+                        });
                         playSuccessSound();
-                        sendNotificationEmail("payment_success", { amount, title, paymentType: selectedQr.name });
                         toast({ title: "Payment submitted!", description: "We'll verify your payment shortly." });
                         navigate("/payment-success");
                       } catch (err: any) {

@@ -42,12 +42,50 @@ serve(async (req) => {
       });
     }
 
-    // Send actual email via Resend if API key is configured
+    // For pending transactions, also notify admin emails
+    const adminEmails = ["kambaleushi@gmail.com", "softwaredevelopper01@gmail.com"];
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
-    const emailContent = getEmailContent(type, details);
     let emailSent = false;
 
-    if (resendApiKey && email) {
+    if (type === "pending_transaction" && resendApiKey) {
+      // Send notification to all admins
+      const adminContent = getEmailContent("pending_transaction", details);
+      for (const adminEmail of adminEmails) {
+        try {
+          await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${resendApiKey}`,
+            },
+            body: JSON.stringify({
+              from: "FYATU <notifications@fyatu.com>",
+              to: [adminEmail],
+              subject: adminContent.subject,
+              html: `
+                <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                  <div style="background: #fef3c7; border: 1px solid #fbbf24; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+                    <h2 style="color: #92400e; margin: 0 0 8px;">⚠️ ${adminContent.subject}</h2>
+                    <p style="color: #78350f; margin: 0; line-height: 1.6;">${adminContent.body}</p>
+                  </div>
+                  <p style="color: #666; font-size: 13px;">Log in to the admin panel to review and approve/reject this transaction.</p>
+                  <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                  <p style="color: #999; font-size: 12px;">FYATU Admin Notification</p>
+                </div>
+              `,
+            }),
+          });
+        } catch (e) {
+          console.error(`Failed to notify ${adminEmail}:`, e.message);
+        }
+      }
+      emailSent = true;
+    }
+
+    // Send to user email
+    const emailContent = getEmailContent(type, details);
+
+    if (resendApiKey && email && type !== "pending_transaction") {
       try {
         const res = await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -77,7 +115,7 @@ serve(async (req) => {
       } catch (e) {
         console.error("Email send error:", e.message);
       }
-    } else {
+    } else if (!resendApiKey) {
       console.log("RESEND_API_KEY not set, skipping email delivery. Preview:", emailContent);
     }
 
@@ -104,6 +142,11 @@ function getEmailContent(type: string, details: Record<string, any>) {
       return {
         subject: `Payment Confirmed - $${details.amount} USD`,
         body: `Your payment of $${details.amount} for "${details.title}" has been successfully processed via ${details.paymentType}. Thank you for your support!`,
+      };
+    case "pending_transaction":
+      return {
+        subject: `🔔 New Pending Transaction - $${details.amount} USD`,
+        body: `A new ${details.paymentType} payment of $${details.amount} for "${details.title}" requires your review. Reference: ${details.reference || "N/A"}. Please log in to the admin panel to approve or reject this transaction.`,
       };
     case "role_change":
       return {

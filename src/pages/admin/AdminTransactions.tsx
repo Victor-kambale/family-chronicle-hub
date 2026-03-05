@@ -19,7 +19,7 @@ const AdminTransactions = () => {
   const fetchTransactions = async () => {
     const { data } = await supabase
       .from("transactions")
-      .select("*, profiles!transactions_user_id_fkey(email, full_name)")
+      .select("*")
       .order("created_at", { ascending: false });
     setTransactions(data ?? []);
     setLoading(false);
@@ -43,8 +43,7 @@ const AdminTransactions = () => {
   };
 
   const filtered = transactions.filter((t) => {
-    const name = (t.profiles as any)?.full_name || (t.profiles as any)?.email || "";
-    const matchesSearch = name.toLowerCase().includes(search.toLowerCase()) || t.type.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = (t.description || "").toLowerCase().includes(search.toLowerCase()) || t.type.toLowerCase().includes(search.toLowerCase()) || t.reference?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -103,7 +102,7 @@ const AdminTransactions = () => {
           <Table>
             <TableHeader>
               <TableRow className="border-border bg-muted/30">
-                <TableHead className="text-muted-foreground">User</TableHead>
+                <TableHead className="text-muted-foreground">Reference</TableHead>
                 <TableHead className="text-muted-foreground">Type</TableHead>
                 <TableHead className="text-muted-foreground">Amount</TableHead>
                 <TableHead className="text-muted-foreground">Status</TableHead>
@@ -115,7 +114,7 @@ const AdminTransactions = () => {
             <TableBody>
               {filtered.map((t) => (
                 <TableRow key={t.id} className="border-border hover:bg-muted/20">
-                  <TableCell className="font-medium text-foreground">{(t.profiles as any)?.full_name || (t.profiles as any)?.email || "—"}</TableCell>
+                  <TableCell className="font-medium text-foreground">{t.reference || "—"}</TableCell>
                   <TableCell><Badge className="bg-muted text-muted-foreground border-border">{t.type}</Badge></TableCell>
                   <TableCell className="font-mono font-semibold text-primary">${Number(t.amount).toFixed(2)}</TableCell>
                   <TableCell>
