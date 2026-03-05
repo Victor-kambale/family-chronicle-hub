@@ -8,7 +8,7 @@ import { Heart, Loader2, Shield, RefreshCw, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 
-const ADMIN_EMAILS = ["kambaleushi@gmail.com", "softwaredevelopper@gmail.com"];
+const ADMIN_EMAILS = ["kambaleushi@gmail.com", "softwaredevelopper01@gmail.com"];
 
 const AdminOtpDebugPanel = () => {
   const [debugEmail, setDebugEmail] = useState("");
@@ -100,7 +100,7 @@ const AuthPage = () => {
           .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "");
         
         const isAdmin = roles?.some((r) => r.role === "admin");
-        navigate(isAdmin ? "/admin" : "/dashboard");
+        navigate(isAdmin ? "/admin-verify" : "/dashboard");
       }
     } else {
       const { error } = await supabase.auth.signUp({
