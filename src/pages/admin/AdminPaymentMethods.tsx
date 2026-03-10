@@ -137,7 +137,7 @@ const AdminPaymentMethods = () => {
           qr_image_url: qrUrl,
         })
         .eq("id", editingMethod.id);
-      toast({ title: "Payment method updated" });
+      toast({ title: "✅ Payment method updated", description: `${formName} has been updated successfully.` });
     } else {
       await supabase.from("payment_methods").insert({
         name: formName,
@@ -146,13 +146,29 @@ const AdminPaymentMethods = () => {
         qr_image_url: qrUrl,
         created_by: user?.id ?? "",
       });
-      toast({ title: "Payment method added" });
+      toast({ title: "🎉 Payment method added!", description: `${formName} is now live and available for payments.` });
     }
 
     setUploading(false);
     setDialogOpen(false);
     resetForm();
-    fetchMethods();
+    await fetchMethods();
+
+    // Smooth scroll to the newly added method at the bottom
+    setTimeout(() => {
+      const tableContainer = document.querySelector('.payment-methods-table');
+      if (tableContainer) {
+        tableContainer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }
+      // Also scroll the last row into view
+      const rows = document.querySelectorAll('.payment-method-row');
+      const lastRow = rows[rows.length - 1];
+      if (lastRow) {
+        lastRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        lastRow.classList.add('highlight-new');
+        setTimeout(() => lastRow.classList.remove('highlight-new'), 2000);
+      }
+    }, 300);
   };
 
   const toggleActive = async (id: string, current: boolean) => {
@@ -306,7 +322,7 @@ const AdminPaymentMethods = () => {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-border bg-card overflow-hidden">
+        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 20 }} className="payment-methods-table rounded-xl border border-border bg-card overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow className="border-border bg-muted/30">
@@ -320,11 +336,18 @@ const AdminPaymentMethods = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <AnimatePresence>
-                {filtered.map((method) => {
+              <AnimatePresence mode="popLayout">
+                {filtered.map((method, index) => {
                   const ProviderIcon = getProviderIcon(method.provider);
                   return (
-                    <TableRow key={method.id} className="border-border hover:bg-muted/20">
+                    <motion.tr
+                      key={method.id}
+                      initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, x: -100, scale: 0.95 }}
+                      transition={{ delay: index * 0.05, type: "spring", stiffness: 300, damping: 25 }}
+                      className="payment-method-row border-b border-border hover:bg-muted/20 transition-colors duration-300"
+                    >
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -390,7 +413,7 @@ const AdminPaymentMethods = () => {
                           </Button>
                         </div>
                       </TableCell>
-                    </TableRow>
+                    </motion.tr>
                   );
                 })}
               </AnimatePresence>
