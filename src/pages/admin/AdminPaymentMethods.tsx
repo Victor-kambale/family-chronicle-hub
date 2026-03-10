@@ -336,11 +336,18 @@ const AdminPaymentMethods = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              <AnimatePresence>
-                {filtered.map((method) => {
+              <AnimatePresence mode="popLayout">
+                {filtered.map((method, index) => {
                   const ProviderIcon = getProviderIcon(method.provider);
                   return (
-                    <TableRow key={method.id} className="border-border hover:bg-muted/20">
+                    <motion.tr
+                      key={method.id}
+                      initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, x: -100, scale: 0.95 }}
+                      transition={{ delay: index * 0.05, type: "spring", stiffness: 300, damping: 25 }}
+                      className="payment-method-row border-b border-border hover:bg-muted/20 transition-colors duration-300"
+                    >
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
