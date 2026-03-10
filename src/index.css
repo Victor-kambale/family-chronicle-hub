@@ -234,3 +234,19 @@
   --shadow-warm: 0 4px 20px -4px hsl(45 100% 42% / 0.15);
   --shadow-elevated: 0 4px 20px -4px hsl(220 20% 10% / 0.08);
 }
+
+/* Payment method highlight animation */
+@keyframes highlight-pulse {
+  0% { background-color: hsl(var(--primary) / 0.2); }
+  50% { background-color: hsl(var(--primary) / 0.08); }
+  100% { background-color: transparent; }
+}
+
+.highlight-new {
+  animation: highlight-pulse 2s ease-out;
+}
+
+/* Smooth scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
