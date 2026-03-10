@@ -1,5 +1,8 @@
 import { motion } from "framer-motion";
-import { Users, Calendar, BookOpen, Video, TrendingUp, ArrowUpRight } from "lucide-react";
+import { Users, Calendar, BookOpen, Video, TrendingUp, ArrowUpRight, Shield } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 
 const stats = [
   { label: "Family Members", value: "24", change: "+3 this month", icon: Users },
@@ -17,11 +20,29 @@ const recentActivity = [
 ];
 
 const DashboardPage = () => {
+  const { user, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const displayName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "User";
+
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-bold text-foreground">Welcome back, John</h1>
-        <p className="text-muted-foreground mt-1">Here's what's happening in your family today.</p>
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-foreground">Welcome back, {displayName}</h1>
+          <p className="text-muted-foreground mt-1">Here's what's happening in your family today.</p>
+        </div>
+        {isAdmin && (
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
+            <Button
+              size="lg"
+              className="font-display font-bold bg-gradient-to-r from-primary to-accent hover:opacity-90 shadow-warm"
+              onClick={() => navigate("/admin-verify")}
+            >
+              <Shield className="h-5 w-5 mr-2" />
+              Administrator
+            </Button>
+          </motion.div>
+        )}
       </div>
 
       {/* Stats */}
