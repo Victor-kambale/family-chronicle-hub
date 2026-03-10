@@ -413,7 +413,7 @@ const AdminPaymentMethods = () => {
                           </Button>
                         </div>
                       </TableCell>
-                    </TableRow>
+                    </motion.tr>
                   );
                 })}
               </AnimatePresence>
