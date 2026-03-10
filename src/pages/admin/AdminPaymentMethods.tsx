@@ -137,7 +137,7 @@ const AdminPaymentMethods = () => {
           qr_image_url: qrUrl,
         })
         .eq("id", editingMethod.id);
-      toast({ title: "Payment method updated" });
+      toast({ title: "✅ Payment method updated", description: `${formName} has been updated successfully.` });
     } else {
       await supabase.from("payment_methods").insert({
         name: formName,
@@ -146,13 +146,29 @@ const AdminPaymentMethods = () => {
         qr_image_url: qrUrl,
         created_by: user?.id ?? "",
       });
-      toast({ title: "Payment method added" });
+      toast({ title: "🎉 Payment method added!", description: `${formName} is now live and available for payments.` });
     }
 
     setUploading(false);
     setDialogOpen(false);
     resetForm();
-    fetchMethods();
+    await fetchMethods();
+
+    // Smooth scroll to the newly added method at the bottom
+    setTimeout(() => {
+      const tableContainer = document.querySelector('.payment-methods-table');
+      if (tableContainer) {
+        tableContainer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      }
+      // Also scroll the last row into view
+      const rows = document.querySelectorAll('.payment-method-row');
+      const lastRow = rows[rows.length - 1];
+      if (lastRow) {
+        lastRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        lastRow.classList.add('highlight-new');
+        setTimeout(() => lastRow.classList.remove('highlight-new'), 2000);
+      }
+    }, 300);
   };
 
   const toggleActive = async (id: string, current: boolean) => {
