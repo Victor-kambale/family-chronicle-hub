@@ -41,6 +41,7 @@ const providers = [
   { value: "cashapp", label: "Cash App", icon: QrCode },
   { value: "googlepay", label: "Google Pay", icon: QrCode },
   { value: "venmo", label: "Venmo", icon: QrCode },
+  { value: "zelle", label: "Zelle", icon: QrCode },
   { value: "mobile_money", label: "Mobile Money", icon: Smartphone },
 ];
 

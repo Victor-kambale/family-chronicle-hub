@@ -4,8 +4,9 @@ import {
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
   Bell, Search, DollarSign, Globe, Sun, Moon, Wallet
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -27,9 +28,31 @@ const adminNavItems = [
 const AdminLayoutInner = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const { user, signOut } = useAuth();
   const location = useLocation();
   const { mode, toggle } = useAdminTheme();
+
+  // Fetch & subscribe to pending transactions count
+  useEffect(() => {
+    const fetchPending = async () => {
+      const { count } = await supabase
+        .from("transactions")
+        .select("*", { count: "exact", head: true })
+        .in("status", ["pending", "pending_verification"]);
+      setPendingCount(count ?? 0);
+    };
+    fetchPending();
+
+    const channel = supabase
+      .channel("admin-pending-transactions")
+      .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, () => {
+        fetchPending();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
 
   const currentPage = adminNavItems.find(
     (item) => item.end ? location.pathname === item.to : location.pathname.startsWith(item.to) && item.to !== "/admin"
@@ -109,10 +132,23 @@ const AdminLayoutInner = () => {
               }
             >
               <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && (
+                <span className="flex-1">{item.label}</span>
+              )}
+              {/* Pending transactions badge */}
+              {item.to === "/admin/transactions" && pendingCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className={`flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold min-w-[18px] h-[18px] px-1 ${collapsed ? "absolute -top-1 -right-1" : ""}`}
+                >
+                  {pendingCount}
+                </motion.span>
+              )}
               {collapsed && (
                 <span className="absolute left-full ml-2 px-2.5 py-1.5 rounded-md bg-card text-foreground text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 border border-border shadow-elevated">
                   {item.label}
+                  {item.to === "/admin/transactions" && pendingCount > 0 && ` (${pendingCount})`}
                 </span>
               )}
             </NavLink>
