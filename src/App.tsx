@@ -25,6 +25,7 @@ import AdminPaymentMethods from "./pages/admin/AdminPaymentMethods";
 import CheckoutPage from "./pages/CheckoutPage";
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import AdminVerifyPage from "./pages/AdminVerifyPage";
+import ReceiptPage from "./pages/ReceiptPage";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +41,7 @@ const App = () => (
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/admin-verify" element={<AdminVerifyPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/receipt/:id" element={<ReceiptPage />} />
             <Route path="/payment-success" element={<PaymentSuccessPage />} />
             <Route path="/dashboard" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route index element={<DashboardPage />} />
