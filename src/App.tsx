@@ -25,6 +25,7 @@ import AdminPaymentMethods from "./pages/admin/AdminPaymentMethods";
 import CheckoutPage from "./pages/CheckoutPage";
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import AdminVerifyPage from "./pages/AdminVerifyPage";
+import ReceiptPage from "./pages/ReceiptPage";
 
 const queryClient = new QueryClient();
 
