@@ -41,6 +41,7 @@ const App = () => (
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/admin-verify" element={<AdminVerifyPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/receipt/:id" element={<ReceiptPage />} />
             <Route path="/payment-success" element={<PaymentSuccessPage />} />
             <Route path="/dashboard" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
               <Route index element={<DashboardPage />} />
