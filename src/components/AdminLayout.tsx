@@ -132,10 +132,23 @@ const AdminLayoutInner = () => {
               }
             >
               <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && (
+                <span className="flex-1">{item.label}</span>
+              )}
+              {/* Pending transactions badge */}
+              {item.to === "/admin/transactions" && pendingCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className={`flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold min-w-[18px] h-[18px] px-1 ${collapsed ? "absolute -top-1 -right-1" : ""}`}
+                >
+                  {pendingCount}
+                </motion.span>
+              )}
               {collapsed && (
                 <span className="absolute left-full ml-2 px-2.5 py-1.5 rounded-md bg-card text-foreground text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 border border-border shadow-elevated">
                   {item.label}
+                  {item.to === "/admin/transactions" && pendingCount > 0 && ` (${pendingCount})`}
                 </span>
               )}
             </NavLink>
