@@ -28,9 +28,31 @@ const adminNavItems = [
 const AdminLayoutInner = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const { user, signOut } = useAuth();
   const location = useLocation();
   const { mode, toggle } = useAdminTheme();
+
+  // Fetch & subscribe to pending transactions count
+  useEffect(() => {
+    const fetchPending = async () => {
+      const { count } = await supabase
+        .from("transactions")
+        .select("*", { count: "exact", head: true })
+        .in("status", ["pending", "pending_verification"]);
+      setPendingCount(count ?? 0);
+    };
+    fetchPending();
+
+    const channel = supabase
+      .channel("admin-pending-transactions")
+      .on("postgres_changes", { event: "*", schema: "public", table: "transactions" }, () => {
+        fetchPending();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
 
   const currentPage = adminNavItems.find(
     (item) => item.end ? location.pathname === item.to : location.pathname.startsWith(item.to) && item.to !== "/admin"
