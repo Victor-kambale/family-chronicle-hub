@@ -148,6 +148,16 @@ const AdminTransactions = () => {
                           <span className="ml-1 hidden sm:inline">Reject</span>
                         </Button>
                       </div>
+                    ) : t.status === "completed" ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 px-2 text-primary hover:bg-primary/10"
+                        onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
+                      >
+                        <FileText className="h-4 w-4" />
+                        <span className="ml-1 hidden sm:inline">Receipt</span>
+                      </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}
