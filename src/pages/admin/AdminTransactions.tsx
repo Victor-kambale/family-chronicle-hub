@@ -53,8 +53,30 @@ const AdminTransactions = () => {
   const filtered = transactions.filter((t) => {
     const matchesSearch = (t.description || "").toLowerCase().includes(search.toLowerCase()) || t.type.toLowerCase().includes(search.toLowerCase()) || t.reference?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const txDate = new Date(t.created_at);
+    const matchesFrom = !dateFrom || txDate >= dateFrom;
+    const matchesTo = !dateTo || txDate <= new Date(dateTo.getTime() + 86400000);
+    return matchesSearch && matchesStatus && matchesFrom && matchesTo;
   });
+
+  const exportCSV = () => {
+    if (filtered.length === 0) { toast.error("No transactions to export"); return; }
+    const headers = ["Reference", "Type", "Amount", "Currency", "Status", "Description", "Date", "Transaction ID"];
+    const rows = filtered.map(t => [
+      t.reference || "", t.type, Number(t.amount).toFixed(2), t.currency || "USD",
+      t.status, (t.description || "").replace(/,/g, ";"),
+      new Date(t.created_at).toISOString(), t.id,
+    ]);
+    const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `FYATU-Transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("CSV exported successfully");
+  };
 
   const totalAmount = filtered.reduce((s, t) => s + Number(t.amount), 0);
   const pendingCount = transactions.filter(t => t.status === "pending_verification" || t.status === "pending").length;
