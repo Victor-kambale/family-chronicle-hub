@@ -4,11 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Search, CheckCircle, XCircle, FileText } from "lucide-react";
+import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 
 const AdminTransactions = () => {
   const navigate = useNavigate();
@@ -17,6 +21,8 @@ const AdminTransactions = () => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
 
   const fetchTransactions = async () => {
     const { data } = await supabase
@@ -47,8 +53,30 @@ const AdminTransactions = () => {
   const filtered = transactions.filter((t) => {
     const matchesSearch = (t.description || "").toLowerCase().includes(search.toLowerCase()) || t.type.toLowerCase().includes(search.toLowerCase()) || t.reference?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const txDate = new Date(t.created_at);
+    const matchesFrom = !dateFrom || txDate >= dateFrom;
+    const matchesTo = !dateTo || txDate <= new Date(dateTo.getTime() + 86400000);
+    return matchesSearch && matchesStatus && matchesFrom && matchesTo;
   });
+
+  const exportCSV = () => {
+    if (filtered.length === 0) { toast.error("No transactions to export"); return; }
+    const headers = ["Reference", "Type", "Amount", "Currency", "Status", "Description", "Date", "Transaction ID"];
+    const rows = filtered.map(t => [
+      t.reference || "", t.type, Number(t.amount).toFixed(2), t.currency || "USD",
+      t.status, (t.description || "").replace(/,/g, ";"),
+      new Date(t.created_at).toISOString(), t.id,
+    ]);
+    const csv = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `FYATU-Transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("CSV exported successfully");
+  };
 
   const totalAmount = filtered.reduce((s, t) => s + Number(t.amount), 0);
   const pendingCount = transactions.filter(t => t.status === "pending_verification" || t.status === "pending").length;
@@ -78,7 +106,7 @@ const AdminTransactions = () => {
         </Badge>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input placeholder="Search transactions..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-muted/50 border-border" />
@@ -95,6 +123,34 @@ const AdminTransactions = () => {
             <SelectItem value="failed">Failed / Rejected</SelectItem>
           </SelectContent>
         </Select>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className={cn("w-40 justify-start text-left font-normal bg-muted/50 border-border", !dateFrom && "text-muted-foreground")}>
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {dateFrom ? format(dateFrom, "MMM d, yyyy") : "From"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar mode="single" selected={dateFrom} onSelect={setDateFrom} className="p-3 pointer-events-auto" />
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className={cn("w-40 justify-start text-left font-normal bg-muted/50 border-border", !dateTo && "text-muted-foreground")}>
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {dateTo ? format(dateTo, "MMM d, yyyy") : "To"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar mode="single" selected={dateTo} onSelect={setDateTo} className="p-3 pointer-events-auto" />
+          </PopoverContent>
+        </Popover>
+        {(dateFrom || dateTo) && (
+          <Button variant="ghost" size="sm" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>Clear dates</Button>
+        )}
+        <Button variant="outline" className="gap-2 bg-muted/50 border-border" onClick={exportCSV}>
+          <Download className="h-4 w-4" /> Export CSV
+        </Button>
       </div>
 
       {loading ? (
