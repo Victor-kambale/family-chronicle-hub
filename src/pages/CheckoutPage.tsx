@@ -338,8 +338,9 @@ const CheckoutPage = () => {
                       setLoading(true);
                       try {
                         // Record transaction in database
+                        let txnId: string | null = null;
                         if (user) {
-                          await supabase.from("transactions").insert({
+                          const { data: txnData } = await supabase.from("transactions").insert({
                             user_id: user.id,
                             amount: parseFloat(amount),
                             type: type,
@@ -347,7 +348,8 @@ const CheckoutPage = () => {
                             description: `${title} via ${selectedQr.name}`,
                             reference: `qr-${selectedQr.provider}-${Date.now()}`,
                             currency: "USD",
-                          });
+                          }).select("id").single();
+                          txnId = txnData?.id ?? null;
                           // Log activity
                           await supabase.from("activity_logs").insert({
                             user_id: user.id,
@@ -363,7 +365,7 @@ const CheckoutPage = () => {
                         });
                         playSuccessSound();
                         toast({ title: "Payment submitted!", description: "We'll verify your payment shortly." });
-                        navigate("/payment-success");
+                        navigate(txnId ? `/payment-success?txn=${txnId}` : "/payment-success");
                       } catch (err: any) {
                         playErrorSound();
                         toast({ title: "Error", description: err.message, variant: "destructive" });
