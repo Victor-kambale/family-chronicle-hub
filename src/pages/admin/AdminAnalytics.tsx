@@ -2,28 +2,76 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { motion } from "framer-motion";
 import { Users, Calendar, CreditCard, TrendingUp, ArrowUpRight, Activity } from "lucide-react";
+import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+
+const COLORS = ["hsl(142,71%,45%)", "hsl(217,91%,60%)", "hsl(38,92%,50%)", "hsl(0,84%,60%)", "hsl(280,65%,60%)", "hsl(180,60%,45%)", "hsl(45,93%,47%)"];
 
 const AdminAnalytics = () => {
   const [data, setData] = useState({ users: 0, events: 0, revenue: 0, transactions: 0, pending: 0, completed: 0 });
+  const [dailyData, setDailyData] = useState<any[]>([]);
+  const [methodData, setMethodData] = useState<any[]>([]);
+  const [revenueData, setRevenueData] = useState<any[]>([]);
 
   useEffect(() => {
-    const fetch = async () => {
+    const fetchAll = async () => {
       const [profiles, events, txns] = await Promise.all([
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("events").select("id", { count: "exact", head: true }),
-        supabase.from("transactions").select("amount, status"),
+        supabase.from("transactions").select("*"),
       ]);
       const allTxns = txns.data ?? [];
+      const completedTxns = allTxns.filter((t) => t.status === "completed");
+
       setData({
         users: profiles.count ?? 0,
         events: events.count ?? 0,
-        revenue: allTxns.filter((t) => t.status === "completed").reduce((s, t) => s + Number(t.amount), 0),
+        revenue: completedTxns.reduce((s, t) => s + Number(t.amount), 0),
         transactions: allTxns.length,
-        pending: allTxns.filter((t) => t.status === "pending").length,
-        completed: allTxns.filter((t) => t.status === "completed").length,
+        pending: allTxns.filter((t) => t.status === "pending" || t.status === "pending_verification").length,
+        completed: completedTxns.length,
       });
+
+      // Daily volume (last 30 days)
+      const dailyMap: Record<string, { date: string; volume: number; revenue: number; count: number }> = {};
+      const now = new Date();
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        dailyMap[key] = { date: key, volume: 0, revenue: 0, count: 0 };
+      }
+      allTxns.forEach((t) => {
+        const key = new Date(t.created_at).toISOString().slice(0, 10);
+        if (dailyMap[key]) {
+          dailyMap[key].count += 1;
+          dailyMap[key].volume += Number(t.amount);
+          if (t.status === "completed") dailyMap[key].revenue += Number(t.amount);
+        }
+      });
+      const daily = Object.values(dailyMap).map(d => ({
+        ...d,
+        label: new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      }));
+      setDailyData(daily);
+
+      // Revenue trend (cumulative)
+      let cumulative = 0;
+      setRevenueData(daily.map(d => {
+        cumulative += d.revenue;
+        return { ...d, cumulative };
+      }));
+
+      // Payment method breakdown from descriptions
+      const methodMap: Record<string, number> = {};
+      allTxns.forEach((t) => {
+        const desc = t.description || "";
+        const viaMatch = desc.match(/via (.+)$/i);
+        const method = viaMatch ? viaMatch[1] : t.type || "Other";
+        methodMap[method] = (methodMap[method] || 0) + 1;
+      });
+      setMethodData(Object.entries(methodMap).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value));
     };
-    fetch();
+    fetchAll();
   }, []);
 
   const metrics = [
@@ -42,6 +90,7 @@ const AdminAnalytics = () => {
         <p className="text-muted-foreground text-sm mt-1">Platform-wide analytics and revenue reports.</p>
       </div>
 
+      {/* Metric cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {metrics.map((m, i) => (
           <motion.div
@@ -63,6 +112,88 @@ const AdminAnalytics = () => {
           </motion.div>
         ))}
       </div>
+
+      {/* Charts row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Revenue Trend */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="p-5 rounded-xl bg-card border border-border">
+          <h2 className="text-lg font-semibold text-foreground mb-4">Revenue Trend (30 days)</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <AreaChart data={revenueData}>
+              <defs>
+                <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(142,71%,45%)" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="hsl(142,71%,45%)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} interval="preserveStartEnd" />
+              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v) => `$${v}`} />
+              <Tooltip
+                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
+                formatter={(value: number) => [`$${value.toFixed(2)}`, "Cumulative Revenue"]}
+              />
+              <Area type="monotone" dataKey="cumulative" stroke="hsl(142,71%,45%)" fill="url(#revGrad)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </motion.div>
+
+        {/* Daily Volume */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="p-5 rounded-xl bg-card border border-border">
+          <h2 className="text-lg font-semibold text-foreground mb-4">Daily Transaction Volume</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={dailyData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} interval="preserveStartEnd" />
+              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+              <Tooltip
+                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
+                formatter={(value: number, name: string) => [name === "count" ? value : `$${value.toFixed(2)}`, name === "count" ? "Transactions" : "Volume"]}
+              />
+              <Legend />
+              <Bar dataKey="volume" name="Volume ($)" fill="hsl(217,91%,60%)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="count" name="Count" fill="hsl(280,65%,60%)" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </motion.div>
+      </div>
+
+      {/* Payment Method Breakdown */}
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="p-5 rounded-xl bg-card border border-border">
+        <h2 className="text-lg font-semibold text-foreground mb-4">Payment Method Breakdown</h2>
+        <div className="flex flex-col md:flex-row items-center gap-6">
+          <ResponsiveContainer width="100%" height={280} className="max-w-xs">
+            <PieChart>
+              <Pie
+                data={methodData}
+                cx="50%"
+                cy="50%"
+                innerRadius={60}
+                outerRadius={100}
+                paddingAngle={3}
+                dataKey="value"
+                label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+              >
+                {methodData.map((_, i) => (
+                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="flex-1 grid grid-cols-2 gap-2">
+            {methodData.map((m, i) => (
+              <div key={m.name} className="flex items-center gap-2 text-sm">
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                <span className="text-muted-foreground">{m.name}</span>
+                <span className="font-semibold text-foreground ml-auto">{m.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </motion.div>
     </div>
   );
 };

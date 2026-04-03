@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,7 +15,6 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
 const AdminTransactions = () => {
-  const navigate = useNavigate();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -23,6 +22,8 @@ const AdminTransactions = () => {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkLoading, setBulkLoading] = useState(false);
 
   const fetchTransactions = async () => {
     const { data } = await supabase
@@ -50,6 +51,24 @@ const AdminTransactions = () => {
     setActionLoading(null);
   };
 
+  const handleBulkAction = async (newStatus: "completed" | "failed") => {
+    if (selected.size === 0) return;
+    setBulkLoading(true);
+    const ids = Array.from(selected);
+    const { error } = await supabase
+      .from("transactions")
+      .update({ status: newStatus })
+      .in("id", ids);
+    if (error) {
+      toast.error("Bulk update failed");
+    } else {
+      toast.success(`${ids.length} transaction(s) ${newStatus === "completed" ? "approved" : "rejected"}`);
+      setSelected(new Set());
+      await fetchTransactions();
+    }
+    setBulkLoading(false);
+  };
+
   const filtered = transactions.filter((t) => {
     const matchesSearch = (t.description || "").toLowerCase().includes(search.toLowerCase()) || t.type.toLowerCase().includes(search.toLowerCase()) || t.reference?.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
@@ -58,6 +77,24 @@ const AdminTransactions = () => {
     const matchesTo = !dateTo || txDate <= new Date(dateTo.getTime() + 86400000);
     return matchesSearch && matchesStatus && matchesFrom && matchesTo;
   });
+
+  const pendingFiltered = filtered.filter(t => t.status === "pending_verification" || t.status === "pending");
+
+  const toggleSelect = (id: string) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selected.size === pendingFiltered.length && pendingFiltered.length > 0) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(pendingFiltered.map(t => t.id)));
+    }
+  };
 
   const exportCSV = () => {
     if (filtered.length === 0) { toast.error("No transactions to export"); return; }
@@ -153,6 +190,37 @@ const AdminTransactions = () => {
         </Button>
       </div>
 
+      {/* Bulk actions bar */}
+      {selected.size > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center gap-3 p-3 rounded-xl bg-primary/5 border border-primary/20"
+        >
+          <span className="text-sm font-medium text-foreground">{selected.size} selected</span>
+          <Button
+            size="sm"
+            className="gap-1 bg-[hsl(142,71%,45%)] hover:bg-[hsl(142,71%,40%)] text-white"
+            disabled={bulkLoading}
+            onClick={() => handleBulkAction("completed")}
+          >
+            {bulkLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle className="h-3 w-3" />}
+            Approve All
+          </Button>
+          <Button
+            size="sm"
+            variant="destructive"
+            className="gap-1"
+            disabled={bulkLoading}
+            onClick={() => handleBulkAction("failed")}
+          >
+            {bulkLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-3 w-3" />}
+            Reject All
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+        </motion.div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
       ) : (
@@ -160,6 +228,13 @@ const AdminTransactions = () => {
           <Table>
             <TableHeader>
               <TableRow className="border-border bg-muted/30">
+                <TableHead className="w-10">
+                  <Checkbox
+                    checked={pendingFiltered.length > 0 && selected.size === pendingFiltered.length}
+                    onCheckedChange={toggleSelectAll}
+                    aria-label="Select all pending"
+                  />
+                </TableHead>
                 <TableHead className="text-muted-foreground">Reference</TableHead>
                 <TableHead className="text-muted-foreground">Type</TableHead>
                 <TableHead className="text-muted-foreground">Amount</TableHead>
@@ -170,58 +245,70 @@ const AdminTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((t) => (
-                <TableRow key={t.id} className="border-border hover:bg-muted/20">
-                  <TableCell className="font-medium text-foreground">{t.reference || "—"}</TableCell>
-                  <TableCell><Badge className="bg-muted text-muted-foreground border-border">{t.type}</Badge></TableCell>
-                  <TableCell className="font-mono font-semibold text-primary">${Number(t.amount).toFixed(2)}</TableCell>
-                  <TableCell>
-                    <Badge className={statusBadge(t.status)}>{t.status === "pending_verification" ? "Awaiting Review" : t.status}</Badge>
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground max-w-48 truncate">{t.description || "—"}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    {(t.status === "pending_verification" || t.status === "pending") ? (
-                      <div className="flex gap-1">
+              {filtered.map((t) => {
+                const isPending = t.status === "pending_verification" || t.status === "pending";
+                return (
+                  <TableRow key={t.id} className={cn("border-border hover:bg-muted/20", selected.has(t.id) && "bg-primary/5")}>
+                    <TableCell>
+                      {isPending ? (
+                        <Checkbox
+                          checked={selected.has(t.id)}
+                          onCheckedChange={() => toggleSelect(t.id)}
+                          aria-label={`Select ${t.reference}`}
+                        />
+                      ) : <span />}
+                    </TableCell>
+                    <TableCell className="font-medium text-foreground">{t.reference || "—"}</TableCell>
+                    <TableCell><Badge className="bg-muted text-muted-foreground border-border">{t.type}</Badge></TableCell>
+                    <TableCell className="font-mono font-semibold text-primary">${Number(t.amount).toFixed(2)}</TableCell>
+                    <TableCell>
+                      <Badge className={statusBadge(t.status)}>{t.status === "pending_verification" ? "Awaiting Review" : t.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground max-w-48 truncate">{t.description || "—"}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      {isPending ? (
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-[hsl(142,71%,45%)] hover:bg-[hsl(142,71%,45%)]/10"
+                            disabled={actionLoading === t.id}
+                            onClick={() => handleUpdateStatus(t.id, "completed")}
+                          >
+                            {actionLoading === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                            <span className="ml-1 hidden sm:inline">Approve</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-destructive hover:bg-destructive/10"
+                            disabled={actionLoading === t.id}
+                            onClick={() => handleUpdateStatus(t.id, "failed")}
+                          >
+                            <XCircle className="h-4 w-4" />
+                            <span className="ml-1 hidden sm:inline">Reject</span>
+                          </Button>
+                        </div>
+                      ) : t.status === "completed" ? (
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-8 px-2 text-[hsl(142,71%,45%)] hover:bg-[hsl(142,71%,45%)]/10"
-                          disabled={actionLoading === t.id}
-                          onClick={() => handleUpdateStatus(t.id, "completed")}
+                          className="h-8 px-2 text-primary hover:bg-primary/10"
+                          onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
                         >
-                          {actionLoading === t.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-                          <span className="ml-1 hidden sm:inline">Approve</span>
+                          <FileText className="h-4 w-4" />
+                          <span className="ml-1 hidden sm:inline">Receipt</span>
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 px-2 text-destructive hover:bg-destructive/10"
-                          disabled={actionLoading === t.id}
-                          onClick={() => handleUpdateStatus(t.id, "failed")}
-                        >
-                          <XCircle className="h-4 w-4" />
-                          <span className="ml-1 hidden sm:inline">Reject</span>
-                        </Button>
-                      </div>
-                    ) : t.status === "completed" ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 px-2 text-primary hover:bg-primary/10"
-                        onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
-                      >
-                        <FileText className="h-4 w-4" />
-                        <span className="ml-1 hidden sm:inline">Receipt</span>
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {filtered.length === 0 && (
-                <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No transactions yet</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No transactions yet</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
