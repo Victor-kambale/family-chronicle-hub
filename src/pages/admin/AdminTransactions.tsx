@@ -174,6 +174,7 @@ const AdminTransactions = () => {
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="pending">Pending</SelectItem>
             <SelectItem value="pending_verification">Pending Verification</SelectItem>
+            <SelectItem value="refunded">Refunded</SelectItem>
             <SelectItem value="failed">Failed / Rejected</SelectItem>
           </SelectContent>
         </Select>
@@ -308,15 +309,28 @@ const AdminTransactions = () => {
                           </Button>
                         </div>
                       ) : t.status === "completed" ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 px-2 text-primary hover:bg-primary/10"
-                          onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
-                        >
-                          <FileText className="h-4 w-4" />
-                          <span className="ml-1 hidden sm:inline">Receipt</span>
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-primary hover:bg-primary/10"
+                            onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
+                          >
+                            <FileText className="h-4 w-4" />
+                            <span className="ml-1 hidden sm:inline">Receipt</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-[hsl(280,60%,50%)] hover:bg-[hsl(280,60%,50%)]/10"
+                            onClick={() => setRefundTx(t)}
+                          >
+                            <RotateCcw className="h-4 w-4" />
+                            <span className="ml-1 hidden sm:inline">Refund</span>
+                          </Button>
+                        </div>
+                      ) : t.status === "refunded" ? (
+                        <Badge className="bg-[hsl(280,60%,50%)]/15 text-[hsl(280,60%,50%)] border-[hsl(280,60%,50%)]/30 text-xs">Refunded</Badge>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
