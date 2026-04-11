@@ -129,6 +129,35 @@ const AdminTransactions = () => {
     if (error) {
       toast.error("Failed to process refund");
     } else {
+      // Log refund to activity_logs
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from("activity_logs").insert({
+          user_id: user.id,
+          action: "transaction_refunded",
+          target_type: "transaction",
+          target_id: refundTx.id,
+          details: { amount: refundTx.amount, reason, notes, reference: refundTx.reference },
+        });
+      }
+
+      // Send refund notification email to the user
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("email")
+        .eq("user_id", refundTx.user_id)
+        .single();
+
+      if (profile?.email) {
+        await supabase.functions.invoke("send-notification-email", {
+          body: {
+            type: "transaction_refunded",
+            email: profile.email,
+            details: { amount: refundTx.amount, reason, title: refundTx.description || refundTx.reference || "Transaction" },
+          },
+        });
+      }
+
       toast.success("Refund processed successfully");
       await fetchTransactions();
     }
