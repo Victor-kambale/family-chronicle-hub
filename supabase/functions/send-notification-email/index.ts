@@ -148,6 +148,11 @@ function getEmailContent(type: string, details: Record<string, any>) {
         subject: `🔔 New Pending Transaction - $${details.amount} USD`,
         body: `A new ${details.paymentType} payment of $${details.amount} for "${details.title}" requires your review. Reference: ${details.reference || "N/A"}. Please log in to the admin panel to approve or reject this transaction.`,
       };
+    case "transaction_refunded":
+      return {
+        subject: `Refund Processed - $${details.amount} USD`,
+        body: `Your transaction of $${details.amount} for "${details.title}" has been refunded. Reason: ${details.reason}. The refund will be reflected in your account shortly.`,
+      };
     case "role_change":
       return {
         subject: `Role Updated - ${details.newRole}`,
