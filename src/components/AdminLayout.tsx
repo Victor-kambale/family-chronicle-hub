@@ -2,7 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, BarChart3,
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
-  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet
+  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet, RotateCcw
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -23,6 +23,7 @@ const adminNavItems = [
   { to: "/admin/payments", icon: Wallet, label: "Payment Methods" },
   { to: "/admin/content", icon: FileText, label: "Content Moderation" },
   { to: "/admin/analytics", icon: BarChart3, label: "Analytics" },
+  { to: "/admin/refunds", icon: RotateCcw, label: "Refund Log" },
 ];
 
 const AdminLayoutInner = () => {
