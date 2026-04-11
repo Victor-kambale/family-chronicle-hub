@@ -4,7 +4,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon } from "lucide-react";
+import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon, RotateCcw } from "lucide-react";
+import RefundDialog from "@/components/admin/RefundDialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,6 +25,7 @@ const AdminTransactions = () => {
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [refundTx, setRefundTx] = useState<any | null>(null);
 
   const fetchTransactions = async () => {
     const { data } = await supabase
@@ -118,12 +120,27 @@ const AdminTransactions = () => {
   const totalAmount = filtered.reduce((s, t) => s + Number(t.amount), 0);
   const pendingCount = transactions.filter(t => t.status === "pending_verification" || t.status === "pending").length;
 
+  const handleRefund = async (reason: string, notes: string) => {
+    if (!refundTx) return;
+    const { error } = await supabase
+      .from("transactions")
+      .update({ status: "refunded", description: `[REFUNDED: ${reason}] ${notes ? notes + " | " : ""}${refundTx.description || ""}`.trim() })
+      .eq("id", refundTx.id);
+    if (error) {
+      toast.error("Failed to process refund");
+    } else {
+      toast.success("Refund processed successfully");
+      await fetchTransactions();
+    }
+  };
+
   const statusBadge = (status: string) => {
     const styles: Record<string, string> = {
       completed: "bg-[hsl(142,71%,45%)]/15 text-[hsl(142,71%,45%)] border-[hsl(142,71%,45%)]/30",
       pending: "bg-primary/15 text-primary border-primary/30",
       pending_verification: "bg-[hsl(38,92%,50%)]/15 text-[hsl(38,92%,50%)] border-[hsl(38,92%,50%)]/30",
       failed: "bg-destructive/15 text-destructive border-destructive/30",
+      refunded: "bg-[hsl(280,60%,50%)]/15 text-[hsl(280,60%,50%)] border-[hsl(280,60%,50%)]/30",
     };
     return styles[status] || styles.pending;
   };
@@ -157,6 +174,7 @@ const AdminTransactions = () => {
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="pending">Pending</SelectItem>
             <SelectItem value="pending_verification">Pending Verification</SelectItem>
+            <SelectItem value="refunded">Refunded</SelectItem>
             <SelectItem value="failed">Failed / Rejected</SelectItem>
           </SelectContent>
         </Select>
@@ -291,15 +309,28 @@ const AdminTransactions = () => {
                           </Button>
                         </div>
                       ) : t.status === "completed" ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 px-2 text-primary hover:bg-primary/10"
-                          onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
-                        >
-                          <FileText className="h-4 w-4" />
-                          <span className="ml-1 hidden sm:inline">Receipt</span>
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-primary hover:bg-primary/10"
+                            onClick={() => window.open(`/receipt/${t.id}`, "_blank")}
+                          >
+                            <FileText className="h-4 w-4" />
+                            <span className="ml-1 hidden sm:inline">Receipt</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-[hsl(280,60%,50%)] hover:bg-[hsl(280,60%,50%)]/10"
+                            onClick={() => setRefundTx(t)}
+                          >
+                            <RotateCcw className="h-4 w-4" />
+                            <span className="ml-1 hidden sm:inline">Refund</span>
+                          </Button>
+                        </div>
+                      ) : t.status === "refunded" ? (
+                        <Badge className="bg-[hsl(280,60%,50%)]/15 text-[hsl(280,60%,50%)] border-[hsl(280,60%,50%)]/30 text-xs">Refunded</Badge>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
@@ -314,6 +345,12 @@ const AdminTransactions = () => {
           </Table>
         </motion.div>
       )}
+      <RefundDialog
+        open={!!refundTx}
+        onOpenChange={(open) => !open && setRefundTx(null)}
+        transaction={refundTx}
+        onConfirm={handleRefund}
+      />
     </div>
   );
 };
