@@ -345,6 +345,12 @@ const AdminTransactions = () => {
           </Table>
         </motion.div>
       )}
+      <RefundDialog
+        open={!!refundTx}
+        onOpenChange={(open) => !open && setRefundTx(null)}
+        transaction={refundTx}
+        onConfirm={handleRefund}
+      />
     </div>
   );
 };
