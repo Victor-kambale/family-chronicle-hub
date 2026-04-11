@@ -25,6 +25,7 @@ const AdminTransactions = () => {
   const [dateTo, setDateTo] = useState<Date | undefined>();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [refundTx, setRefundTx] = useState<any | null>(null);
 
   const fetchTransactions = async () => {
     const { data } = await supabase
@@ -119,12 +120,27 @@ const AdminTransactions = () => {
   const totalAmount = filtered.reduce((s, t) => s + Number(t.amount), 0);
   const pendingCount = transactions.filter(t => t.status === "pending_verification" || t.status === "pending").length;
 
+  const handleRefund = async (reason: string, notes: string) => {
+    if (!refundTx) return;
+    const { error } = await supabase
+      .from("transactions")
+      .update({ status: "refunded", description: `[REFUNDED: ${reason}] ${notes ? notes + " | " : ""}${refundTx.description || ""}`.trim() })
+      .eq("id", refundTx.id);
+    if (error) {
+      toast.error("Failed to process refund");
+    } else {
+      toast.success("Refund processed successfully");
+      await fetchTransactions();
+    }
+  };
+
   const statusBadge = (status: string) => {
     const styles: Record<string, string> = {
       completed: "bg-[hsl(142,71%,45%)]/15 text-[hsl(142,71%,45%)] border-[hsl(142,71%,45%)]/30",
       pending: "bg-primary/15 text-primary border-primary/30",
       pending_verification: "bg-[hsl(38,92%,50%)]/15 text-[hsl(38,92%,50%)] border-[hsl(38,92%,50%)]/30",
       failed: "bg-destructive/15 text-destructive border-destructive/30",
+      refunded: "bg-[hsl(280,60%,50%)]/15 text-[hsl(280,60%,50%)] border-[hsl(280,60%,50%)]/30",
     };
     return styles[status] || styles.pending;
   };
