@@ -164,7 +164,7 @@ const AdminTransactions = () => {
 
   const exportCSV = async () => {
     // Export the FULL filtered set, not just current page
-    const { data } = await buildFilteredQuery().order("created_at", { ascending: false });
+    const { data } = await buildFilteredQuery().order(sortField, { ascending: sortDir === "asc" });
     const all = data ?? [];
     if (all.length === 0) { toast.error("No transactions to export"); return; }
     const headers = ["Reference", "Type", "Amount", "Currency", "Status", "Description", "Date", "Transaction ID"];
@@ -348,10 +348,34 @@ const AdminTransactions = () => {
                 </TableHead>
                 <TableHead className="text-muted-foreground">Reference</TableHead>
                 <TableHead className="text-muted-foreground">Type</TableHead>
-                <TableHead className="text-muted-foreground">Amount</TableHead>
-                <TableHead className="text-muted-foreground">Status</TableHead>
+                <TableHead className="text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("amount")}
+                    className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+                  >
+                    Amount {sortIcon("amount")}
+                  </button>
+                </TableHead>
+                <TableHead className="text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("status")}
+                    className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+                  >
+                    Status {sortIcon("status")}
+                  </button>
+                </TableHead>
                 <TableHead className="text-muted-foreground">Description</TableHead>
-                <TableHead className="text-muted-foreground">Date</TableHead>
+                <TableHead className="text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("created_at")}
+                    className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
+                  >
+                    Date {sortIcon("created_at")}
+                  </button>
+                </TableHead>
                 <TableHead className="text-muted-foreground">Actions</TableHead>
               </TableRow>
             </TableHeader>
