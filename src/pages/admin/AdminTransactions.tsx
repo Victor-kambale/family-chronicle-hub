@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils";
 
 const AdminTransactions = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalAmount, setTotalAmount] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -30,16 +33,59 @@ const AdminTransactions = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
+  // Build a filtered query (without pagination/order) — reused for fetch + totals + export
+  const buildFilteredQuery = () => {
+    let q = supabase.from("transactions").select("*", { count: "exact" });
+    if (statusFilter !== "all") q = q.eq("status", statusFilter);
+    if (search) q = q.or(`description.ilike.%${search}%,type.ilike.%${search}%,reference.ilike.%${search}%`);
+    if (dateFrom) q = q.gte("created_at", dateFrom.toISOString());
+    if (dateTo) {
+      const end = new Date(dateTo.getTime() + 86400000);
+      q = q.lt("created_at", end.toISOString());
+    }
+    return q;
+  };
+
   const fetchTransactions = async () => {
-    const { data } = await supabase
-      .from("transactions")
-      .select("*")
-      .order("created_at", { ascending: false });
+    setLoading(true);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    const { data, count } = await buildFilteredQuery()
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
     setTransactions(data ?? []);
+    setTotalCount(count ?? 0);
     setLoading(false);
   };
 
-  useEffect(() => { fetchTransactions(); }, []);
+  // Aggregate stats (independent of pagination) — only refetch when filters change
+  const fetchStats = async () => {
+    // Pending count is global (not affected by filters)
+    const { count: pCount } = await supabase
+      .from("transactions")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["pending", "pending_verification"]);
+    setPendingCount(pCount ?? 0);
+
+    // Total amount for current filter — fetch only amounts
+    let amtQ = supabase.from("transactions").select("amount");
+    if (statusFilter !== "all") amtQ = amtQ.eq("status", statusFilter);
+    if (search) amtQ = amtQ.or(`description.ilike.%${search}%,type.ilike.%${search}%,reference.ilike.%${search}%`);
+    if (dateFrom) amtQ = amtQ.gte("created_at", dateFrom.toISOString());
+    if (dateTo) {
+      const end = new Date(dateTo.getTime() + 86400000);
+      amtQ = amtQ.lt("created_at", end.toISOString());
+    }
+    const { data: amts } = await amtQ;
+    setTotalAmount((amts ?? []).reduce((s, t: any) => s + Number(t.amount), 0));
+  };
+
+  useEffect(() => { fetchTransactions(); }, [page, pageSize, search, statusFilter, dateFrom, dateTo]);
+  useEffect(() => { fetchStats(); }, [search, statusFilter, dateFrom, dateTo]);
+  // Reset to page 1 when filters change
+  useEffect(() => { setPage(1); }, [search, statusFilter, dateFrom, dateTo, pageSize]);
 
   const handleUpdateStatus = async (id: string, newStatus: "completed" | "failed") => {
     setActionLoading(id);
@@ -51,7 +97,7 @@ const AdminTransactions = () => {
       toast.error("Failed to update transaction");
     } else {
       toast.success(`Transaction ${newStatus === "completed" ? "approved" : "rejected"}`);
-      await fetchTransactions();
+      await Promise.all([fetchTransactions(), fetchStats()]);
     }
     setActionLoading(null);
   };
@@ -69,25 +115,14 @@ const AdminTransactions = () => {
     } else {
       toast.success(`${ids.length} transaction(s) ${newStatus === "completed" ? "approved" : "rejected"}`);
       setSelected(new Set());
-      await fetchTransactions();
+      await Promise.all([fetchTransactions(), fetchStats()]);
     }
     setBulkLoading(false);
   };
 
-  const filtered = transactions.filter((t) => {
-    const matchesSearch = (t.description || "").toLowerCase().includes(search.toLowerCase()) || t.type.toLowerCase().includes(search.toLowerCase()) || t.reference?.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || t.status === statusFilter;
-    const txDate = new Date(t.created_at);
-    const matchesFrom = !dateFrom || txDate >= dateFrom;
-    const matchesTo = !dateTo || txDate <= new Date(dateTo.getTime() + 86400000);
-    return matchesSearch && matchesStatus && matchesFrom && matchesTo;
-  });
-
-  const pendingFiltered = filtered.filter(t => t.status === "pending_verification" || t.status === "pending");
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-  // Reset to page 1 when filters change
-  useEffect(() => { setPage(1); }, [search, statusFilter, dateFrom, dateTo, pageSize]);
+  // Server returns the current page already filtered
+  const pageRows = transactions;
+  const pendingOnPage = pageRows.filter(t => t.status === "pending_verification" || t.status === "pending");
 
   const toggleSelect = (id: string) => {
     setSelected(prev => {
@@ -98,17 +133,20 @@ const AdminTransactions = () => {
   };
 
   const toggleSelectAll = () => {
-    if (selected.size === pendingFiltered.length && pendingFiltered.length > 0) {
+    if (selected.size === pendingOnPage.length && pendingOnPage.length > 0) {
       setSelected(new Set());
     } else {
-      setSelected(new Set(pendingFiltered.map(t => t.id)));
+      setSelected(new Set(pendingOnPage.map(t => t.id)));
     }
   };
 
-  const exportCSV = () => {
-    if (filtered.length === 0) { toast.error("No transactions to export"); return; }
+  const exportCSV = async () => {
+    // Export the FULL filtered set, not just current page
+    const { data } = await buildFilteredQuery().order("created_at", { ascending: false });
+    const all = data ?? [];
+    if (all.length === 0) { toast.error("No transactions to export"); return; }
     const headers = ["Reference", "Type", "Amount", "Currency", "Status", "Description", "Date", "Transaction ID"];
-    const rows = filtered.map(t => [
+    const rows = all.map((t: any) => [
       t.reference || "", t.type, Number(t.amount).toFixed(2), t.currency || "USD",
       t.status, (t.description || "").replace(/,/g, ";"),
       new Date(t.created_at).toISOString(), t.id,
@@ -121,11 +159,8 @@ const AdminTransactions = () => {
     a.download = `FYATU-Transactions-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("CSV exported successfully");
+    toast.success(`Exported ${all.length} transactions`);
   };
-
-  const totalAmount = filtered.reduce((s, t) => s + Number(t.amount), 0);
-  const pendingCount = transactions.filter(t => t.status === "pending_verification" || t.status === "pending").length;
 
   const handleRefund = async (reason: string, notes: string) => {
     if (!refundTx) return;
