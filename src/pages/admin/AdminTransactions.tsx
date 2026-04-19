@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon, RotateCcw } from "lucide-react";
 import RefundDialog from "@/components/admin/RefundDialog";
+import TablePagination from "@/components/admin/TablePagination";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -26,6 +27,8 @@ const AdminTransactions = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [refundTx, setRefundTx] = useState<any | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const fetchTransactions = async () => {
     const { data } = await supabase
@@ -81,6 +84,10 @@ const AdminTransactions = () => {
   });
 
   const pendingFiltered = filtered.filter(t => t.status === "pending_verification" || t.status === "pending");
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  // Reset to page 1 when filters change
+  useEffect(() => { setPage(1); }, [search, statusFilter, dateFrom, dateTo, pageSize]);
 
   const toggleSelect = (id: string) => {
     setSelected(prev => {
@@ -292,7 +299,7 @@ const AdminTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((t) => {
+              {paginated.map((t) => {
                 const isPending = t.status === "pending_verification" || t.status === "pending";
                 return (
                   <TableRow key={t.id} className={cn("border-border hover:bg-muted/20", selected.has(t.id) && "bg-primary/5")}>
@@ -372,6 +379,15 @@ const AdminTransactions = () => {
               )}
             </TableBody>
           </Table>
+          {filtered.length > 0 && (
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={filtered.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          )}
         </motion.div>
       )}
       <RefundDialog
