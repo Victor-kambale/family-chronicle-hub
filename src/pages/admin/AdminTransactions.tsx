@@ -15,6 +15,11 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+
+type SortField = "created_at" | "amount" | "status";
+type SortDir = "asc" | "desc";
 
 const AdminTransactions = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -23,6 +28,7 @@ const AdminTransactions = () => {
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 350);
   const [statusFilter, setStatusFilter] = useState("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
@@ -32,12 +38,28 @@ const AdminTransactions = () => {
   const [refundTx, setRefundTx] = useState<any | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [sortField, setSortField] = useState<SortField>("created_at");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+
+  const toggleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir(field === "created_at" ? "desc" : "asc");
+    }
+  };
+
+  const sortIcon = (field: SortField) => {
+    if (sortField !== field) return <ArrowUpDown className="h-3 w-3 opacity-50" />;
+    return sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+  };
 
   // Build a filtered query (without pagination/order) — reused for fetch + totals + export
   const buildFilteredQuery = () => {
     let q = supabase.from("transactions").select("*", { count: "exact" });
     if (statusFilter !== "all") q = q.eq("status", statusFilter);
-    if (search) q = q.or(`description.ilike.%${search}%,type.ilike.%${search}%,reference.ilike.%${search}%`);
+    if (debouncedSearch) q = q.or(`description.ilike.%${debouncedSearch}%,type.ilike.%${debouncedSearch}%,reference.ilike.%${debouncedSearch}%`);
     if (dateFrom) q = q.gte("created_at", dateFrom.toISOString());
     if (dateTo) {
       const end = new Date(dateTo.getTime() + 86400000);
@@ -52,7 +74,7 @@ const AdminTransactions = () => {
     const to = from + pageSize - 1;
 
     const { data, count } = await buildFilteredQuery()
-      .order("created_at", { ascending: false })
+      .order(sortField, { ascending: sortDir === "asc" })
       .range(from, to);
 
     setTransactions(data ?? []);
@@ -72,7 +94,7 @@ const AdminTransactions = () => {
     // Total amount for current filter — fetch only amounts
     let amtQ = supabase.from("transactions").select("amount");
     if (statusFilter !== "all") amtQ = amtQ.eq("status", statusFilter);
-    if (search) amtQ = amtQ.or(`description.ilike.%${search}%,type.ilike.%${search}%,reference.ilike.%${search}%`);
+    if (debouncedSearch) amtQ = amtQ.or(`description.ilike.%${debouncedSearch}%,type.ilike.%${debouncedSearch}%,reference.ilike.%${debouncedSearch}%`);
     if (dateFrom) amtQ = amtQ.gte("created_at", dateFrom.toISOString());
     if (dateTo) {
       const end = new Date(dateTo.getTime() + 86400000);
@@ -82,10 +104,10 @@ const AdminTransactions = () => {
     setTotalAmount((amts ?? []).reduce((s, t: any) => s + Number(t.amount), 0));
   };
 
-  useEffect(() => { fetchTransactions(); }, [page, pageSize, search, statusFilter, dateFrom, dateTo]);
-  useEffect(() => { fetchStats(); }, [search, statusFilter, dateFrom, dateTo]);
+  useEffect(() => { fetchTransactions(); }, [page, pageSize, debouncedSearch, statusFilter, dateFrom, dateTo, sortField, sortDir]);
+  useEffect(() => { fetchStats(); }, [debouncedSearch, statusFilter, dateFrom, dateTo]);
   // Reset to page 1 when filters change
-  useEffect(() => { setPage(1); }, [search, statusFilter, dateFrom, dateTo, pageSize]);
+  useEffect(() => { setPage(1); }, [debouncedSearch, statusFilter, dateFrom, dateTo, pageSize]);
 
   const handleUpdateStatus = async (id: string, newStatus: "completed" | "failed") => {
     setActionLoading(id);
