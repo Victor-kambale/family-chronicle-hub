@@ -319,7 +319,7 @@ const AdminTransactions = () => {
               <TableRow className="border-border bg-muted/30">
                 <TableHead className="w-10">
                   <Checkbox
-                    checked={pendingFiltered.length > 0 && selected.size === pendingFiltered.length}
+                    checked={pendingOnPage.length > 0 && pendingOnPage.every(t => selected.has(t.id))}
                     onCheckedChange={toggleSelectAll}
                     aria-label="Select all pending"
                   />
@@ -334,7 +334,7 @@ const AdminTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginated.map((t) => {
+              {pageRows.map((t) => {
                 const isPending = t.status === "pending_verification" || t.status === "pending";
                 return (
                   <TableRow key={t.id} className={cn("border-border hover:bg-muted/20", selected.has(t.id) && "bg-primary/5")}>
@@ -409,16 +409,16 @@ const AdminTransactions = () => {
                   </TableRow>
                 );
               })}
-              {filtered.length === 0 && (
+              {pageRows.length === 0 && (
                 <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No transactions yet</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
-          {filtered.length > 0 && (
+          {totalCount > 0 && (
             <TablePagination
               page={page}
               pageSize={pageSize}
-              total={filtered.length}
+              total={totalCount}
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
             />
