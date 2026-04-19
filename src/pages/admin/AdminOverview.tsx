@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import AdminActivityFeed from "@/components/admin/AdminActivityFeed";
+import RefundSummaryWidget from "@/components/admin/RefundSummaryWidget";
 
 const AdminOverview = () => {
   const { user } = useAuth();
@@ -204,8 +205,11 @@ const AdminOverview = () => {
         </motion.div>
       </div>
 
-      {/* Activity Feed */}
-      <AdminActivityFeed />
+      {/* Refund Summary + Activity Feed */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <RefundSummaryWidget />
+        <AdminActivityFeed />
+      </div>
     </div>
   );
 };

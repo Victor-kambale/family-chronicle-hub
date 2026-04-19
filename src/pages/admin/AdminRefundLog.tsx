@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, RotateCcw, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { motion } from "framer-motion";
+import TablePagination from "@/components/admin/TablePagination";
 
 interface RefundEntry {
   id: string;
@@ -24,6 +25,8 @@ const AdminRefundLog = () => {
   const [refunds, setRefunds] = useState<RefundEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   useEffect(() => {
     const fetchRefunds = async () => {
@@ -66,6 +69,10 @@ const AdminRefundLog = () => {
     );
   });
 
+  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => { setPage(1); }, [search, pageSize]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -107,7 +114,7 @@ const AdminRefundLog = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((r) => (
+              {paginated.map((r) => (
                 <TableRow key={r.id} className="border-border hover:bg-muted/20">
                   <TableCell className="text-sm text-muted-foreground">
                     {new Date(r.created_at).toLocaleDateString()} {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -137,6 +144,15 @@ const AdminRefundLog = () => {
               )}
             </TableBody>
           </Table>
+          {filtered.length > 0 && (
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              total={filtered.length}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          )}
         </motion.div>
       )}
     </div>
