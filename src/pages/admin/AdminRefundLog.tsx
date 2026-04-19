@@ -12,6 +12,7 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import TablePagination from "@/components/admin/TablePagination";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 interface RefundEntry {
   id: string;
@@ -41,6 +42,7 @@ const AdminRefundLog = () => {
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 350);
   const [reasonFilter, setReasonFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
@@ -63,9 +65,9 @@ const AdminRefundLog = () => {
         q = q.eq("details->>reason", reasonFilter);
       }
       // Server-side text search across reason / reference / notes / target_id
-      if (search) {
+      if (debouncedSearch) {
         q = q.or(
-          `target_id.ilike.%${search}%,details->>reason.ilike.%${search}%,details->>reference.ilike.%${search}%,details->>notes.ilike.%${search}%`
+          `target_id.ilike.%${debouncedSearch}%,details->>reason.ilike.%${debouncedSearch}%,details->>reference.ilike.%${debouncedSearch}%,details->>notes.ilike.%${debouncedSearch}%`
         );
       }
       if (dateFrom) q = q.gte("created_at", dateFrom.toISOString());
@@ -96,10 +98,10 @@ const AdminRefundLog = () => {
       setLoading(false);
     };
     fetchRefunds();
-  }, [page, pageSize, search, reasonFilter, dateFrom, dateTo]);
+  }, [page, pageSize, debouncedSearch, reasonFilter, dateFrom, dateTo]);
 
   // Reset to page 1 when filters change
-  useEffect(() => { setPage(1); }, [search, reasonFilter, dateFrom, dateTo, pageSize]);
+  useEffect(() => { setPage(1); }, [debouncedSearch, reasonFilter, dateFrom, dateTo, pageSize]);
 
   return (
     <div className="space-y-6">
