@@ -2,9 +2,15 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, RotateCcw, Search } from "lucide-react";
+import { Loader2, RotateCcw, Search, CalendarIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { motion } from "framer-motion";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 import TablePagination from "@/components/admin/TablePagination";
 
 interface RefundEntry {
@@ -21,28 +27,60 @@ interface RefundEntry {
   admin_email?: string;
 }
 
+const REFUND_REASONS = [
+  "Customer request",
+  "Duplicate payment",
+  "Fraudulent transaction",
+  "Service not delivered",
+  "Incorrect amount",
+  "Other",
+];
+
 const AdminRefundLog = () => {
   const [refunds, setRefunds] = useState<RefundEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState("");
+  const [reasonFilter, setReasonFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>();
+  const [dateTo, setDateTo] = useState<Date | undefined>();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
   useEffect(() => {
     const fetchRefunds = async () => {
-      const { data } = await supabase
+      setLoading(true);
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+
+      let q = supabase
         .from("activity_logs")
-        .select("*")
-        .eq("action", "transaction_refunded")
-        .order("created_at", { ascending: false });
+        .select("*", { count: "exact" })
+        .eq("action", "transaction_refunded");
+
+      // Server-side reason filter via JSON ->> operator
+      if (reasonFilter !== "all") {
+        q = q.eq("details->>reason", reasonFilter);
+      }
+      // Server-side text search across reason / reference / notes / target_id
+      if (search) {
+        q = q.or(
+          `target_id.ilike.%${search}%,details->>reason.ilike.%${search}%,details->>reference.ilike.%${search}%,details->>notes.ilike.%${search}%`
+        );
+      }
+      if (dateFrom) q = q.gte("created_at", dateFrom.toISOString());
+      if (dateTo) {
+        const end = new Date(dateTo.getTime() + 86400000);
+        q = q.lt("created_at", end.toISOString());
+      }
+
+      const { data, count } = await q.order("created_at", { ascending: false }).range(from, to);
 
       if (data) {
-        // Fetch admin emails for each refund
         const userIds = [...new Set(data.map((r) => r.user_id))];
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("user_id, email")
-          .in("user_id", userIds);
+        const { data: profiles } = userIds.length
+          ? await supabase.from("profiles").select("user_id, email").in("user_id", userIds)
+          : { data: [] as { user_id: string; email: string }[] };
 
         const emailMap = new Map(profiles?.map((p) => [p.user_id, p.email]) || []);
 
@@ -53,25 +91,15 @@ const AdminRefundLog = () => {
             admin_email: emailMap.get(r.user_id) || "Unknown",
           }))
         );
+        setTotalCount(count ?? 0);
       }
       setLoading(false);
     };
     fetchRefunds();
-  }, []);
+  }, [page, pageSize, search, reasonFilter, dateFrom, dateTo]);
 
-  const filtered = refunds.filter((r) => {
-    const s = search.toLowerCase();
-    return (
-      (r.details?.reason || "").toLowerCase().includes(s) ||
-      (r.details?.reference || "").toLowerCase().includes(s) ||
-      (r.admin_email || "").toLowerCase().includes(s) ||
-      (r.target_id || "").toLowerCase().includes(s)
-    );
-  });
-
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
-
-  useEffect(() => { setPage(1); }, [search, pageSize]);
+  // Reset to page 1 when filters change
+  useEffect(() => { setPage(1); }, [search, reasonFilter, dateFrom, dateTo, pageSize]);
 
   return (
     <div className="space-y-6">
@@ -85,14 +113,54 @@ const AdminRefundLog = () => {
         </p>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Search refunds..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-10 bg-muted/50 border-border"
-        />
+      <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search refunds..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 bg-muted/50 border-border"
+          />
+        </div>
+        <Select value={reasonFilter} onValueChange={setReasonFilter}>
+          <SelectTrigger className="w-52 bg-muted/50 border-border">
+            <SelectValue placeholder="Reason" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All reasons</SelectItem>
+            {REFUND_REASONS.map((r) => (
+              <SelectItem key={r} value={r}>{r}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className={cn("w-40 justify-start text-left font-normal bg-muted/50 border-border", !dateFrom && "text-muted-foreground")}>
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {dateFrom ? format(dateFrom, "MMM d, yyyy") : "From"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar mode="single" selected={dateFrom} onSelect={setDateFrom} className="p-3 pointer-events-auto" />
+          </PopoverContent>
+        </Popover>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className={cn("w-40 justify-start text-left font-normal bg-muted/50 border-border", !dateTo && "text-muted-foreground")}>
+              <CalendarIcon className="mr-2 h-4 w-4" />
+              {dateTo ? format(dateTo, "MMM d, yyyy") : "To"}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="start">
+            <Calendar mode="single" selected={dateTo} onSelect={setDateTo} className="p-3 pointer-events-auto" />
+          </PopoverContent>
+        </Popover>
+        {(dateFrom || dateTo || reasonFilter !== "all") && (
+          <Button variant="ghost" size="sm" onClick={() => { setDateFrom(undefined); setDateTo(undefined); setReasonFilter("all"); }}>
+            Clear filters
+          </Button>
+        )}
       </div>
 
       {loading ? (
@@ -114,7 +182,7 @@ const AdminRefundLog = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginated.map((r) => (
+              {refunds.map((r) => (
                 <TableRow key={r.id} className="border-border hover:bg-muted/20">
                   <TableCell className="text-sm text-muted-foreground">
                     {new Date(r.created_at).toLocaleDateString()} {new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -135,20 +203,20 @@ const AdminRefundLog = () => {
                   <TableCell className="text-sm text-foreground">{r.admin_email}</TableCell>
                 </TableRow>
               ))}
-              {filtered.length === 0 && (
+              {refunds.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                    No refunds processed yet
+                    No refunds match your filters
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-          {filtered.length > 0 && (
+          {totalCount > 0 && (
             <TablePagination
               page={page}
               pageSize={pageSize}
-              total={filtered.length}
+              total={totalCount}
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
             />
