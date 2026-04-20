@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +9,7 @@ import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon
 import RefundDialog from "@/components/admin/RefundDialog";
 import TablePagination from "@/components/admin/TablePagination";
 import TableSkeleton from "@/components/admin/TableSkeleton";
+import SavedViews from "@/components/admin/SavedViews";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -52,6 +53,8 @@ const AdminTransactions = () => {
   const [sortField, setSortField] = useState<SortField>(() => (searchParams.get("sort") as SortField) || "created_at");
   const [sortDir, setSortDir] = useState<SortDir>(() => (searchParams.get("dir") as SortDir) || "desc");
   const isSearching = search !== debouncedSearch || (loading && !!debouncedSearch);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [focusedRow, setFocusedRow] = useState(0);
 
   // Sync state -> URL (omit defaults to keep URLs clean)
   useEffect(() => {
@@ -66,6 +69,37 @@ const AdminTransactions = () => {
     if (pageSize !== 25) next.set("size", String(pageSize));
     setSearchParams(next, { replace: true });
   }, [search, statusFilter, dateFrom, dateTo, sortField, sortDir, page, pageSize, setSearchParams]);
+
+  // Keyboard shortcuts: '/' focuses search, j/k moves row focus, Enter opens row's receipt
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.isContentEditable ||
+        target?.getAttribute("role") === "combobox";
+
+      if (e.key === "/" && !inField) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+      if (inField) return;
+      if (e.key === "j") { e.preventDefault(); setFocusedRow((i) => Math.min(i + 1, transactions.length - 1)); }
+      if (e.key === "k") { e.preventDefault(); setFocusedRow((i) => Math.max(i - 1, 0)); }
+      if (e.key === "Enter") {
+        const t = transactions[focusedRow];
+        if (t?.status === "completed") window.open(`/receipt/${t.id}`, "_blank");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [transactions, focusedRow]);
+
+  // Reset focused row whenever the page contents change
+  useEffect(() => { setFocusedRow(0); }, [transactions]);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -282,7 +316,13 @@ const AdminTransactions = () => {
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search transactions..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 pr-24 bg-muted/50 border-border" />
+          <Input
+            ref={searchInputRef}
+            placeholder="Search transactions… (press /)"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 pr-24 bg-muted/50 border-border"
+          />
           {isSearching && (
             <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -290,6 +330,9 @@ const AdminTransactions = () => {
             </span>
           )}
         </div>
+        <Badge variant="outline" className="self-center font-mono text-xs px-2.5 py-1 bg-muted/30 border-border">
+          {loading ? "…" : totalCount.toLocaleString()} {totalCount === 1 ? "result" : "results"}
+        </Badge>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-48 bg-muted/50 border-border">
             <SelectValue placeholder="Status" />
@@ -328,6 +371,11 @@ const AdminTransactions = () => {
         {(dateFrom || dateTo) && (
           <Button variant="ghost" size="sm" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>Clear dates</Button>
         )}
+        <SavedViews
+          pageKey="transactions"
+          basePath="/admin/transactions"
+          currentQuery={searchParams.toString()}
+        />
         <Button variant="outline" className="gap-2 bg-muted/50 border-border" onClick={exportCSV}>
           <Download className="h-4 w-4" /> Export CSV
         </Button>
@@ -412,10 +460,18 @@ const AdminTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pageRows.map((t) => {
+              {pageRows.map((t, idx) => {
                 const isPending = t.status === "pending_verification" || t.status === "pending";
+                const isFocused = idx === focusedRow;
                 return (
-                  <TableRow key={t.id} className={cn("border-border hover:bg-muted/20", selected.has(t.id) && "bg-primary/5")}>
+                  <TableRow
+                    key={t.id}
+                    className={cn(
+                      "border-border hover:bg-muted/20 transition-colors",
+                      selected.has(t.id) && "bg-primary/5",
+                      isFocused && "bg-primary/10 ring-1 ring-inset ring-primary/30",
+                    )}
+                  >
                     <TableCell>
                       {isPending ? (
                         <Checkbox
