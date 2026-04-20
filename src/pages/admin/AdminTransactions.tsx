@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +9,7 @@ import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon
 import RefundDialog from "@/components/admin/RefundDialog";
 import TablePagination from "@/components/admin/TablePagination";
 import TableSkeleton from "@/components/admin/TableSkeleton";
+import SavedViews from "@/components/admin/SavedViews";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -52,6 +53,8 @@ const AdminTransactions = () => {
   const [sortField, setSortField] = useState<SortField>(() => (searchParams.get("sort") as SortField) || "created_at");
   const [sortDir, setSortDir] = useState<SortDir>(() => (searchParams.get("dir") as SortDir) || "desc");
   const isSearching = search !== debouncedSearch || (loading && !!debouncedSearch);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [focusedRow, setFocusedRow] = useState(0);
 
   // Sync state -> URL (omit defaults to keep URLs clean)
   useEffect(() => {
@@ -282,7 +285,13 @@ const AdminTransactions = () => {
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search transactions..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 pr-24 bg-muted/50 border-border" />
+          <Input
+            ref={searchInputRef}
+            placeholder="Search transactions… (press /)"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-10 pr-24 bg-muted/50 border-border"
+          />
           {isSearching && (
             <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -290,6 +299,9 @@ const AdminTransactions = () => {
             </span>
           )}
         </div>
+        <Badge variant="outline" className="self-center font-mono text-xs px-2.5 py-1 bg-muted/30 border-border">
+          {loading ? "…" : totalCount.toLocaleString()} {totalCount === 1 ? "result" : "results"}
+        </Badge>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-48 bg-muted/50 border-border">
             <SelectValue placeholder="Status" />
