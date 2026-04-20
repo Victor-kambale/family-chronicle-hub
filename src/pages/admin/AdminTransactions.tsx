@@ -365,7 +365,7 @@ const AdminTransactions = () => {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+        <TableSkeleton columns={8} rows={Math.min(pageSize, 10)} />
       ) : (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-border bg-card overflow-hidden">
           <Table>
