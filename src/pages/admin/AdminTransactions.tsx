@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Loader2, Search, CheckCircle, XCircle, FileText, Download, CalendarIcon, RotateCcw } from "lucide-react";
 import RefundDialog from "@/components/admin/RefundDialog";
 import TablePagination from "@/components/admin/TablePagination";
+import TableSkeleton from "@/components/admin/TableSkeleton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -22,24 +24,48 @@ type SortField = "created_at" | "amount" | "status";
 type SortDir = "asc" | "desc";
 
 const AdminTransactions = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Hydrate initial state from URL query string so refresh/share keeps the view
   const [transactions, setTransactions] = useState<any[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalAmount, setTotalAmount] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const debouncedSearch = useDebouncedValue(search, 350);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") ?? "all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [dateFrom, setDateFrom] = useState<Date | undefined>();
-  const [dateTo, setDateTo] = useState<Date | undefined>();
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(() => {
+    const v = searchParams.get("from");
+    return v ? new Date(v) : undefined;
+  });
+  const [dateTo, setDateTo] = useState<Date | undefined>(() => {
+    const v = searchParams.get("to");
+    return v ? new Date(v) : undefined;
+  });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [refundTx, setRefundTx] = useState<any | null>(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
-  const [sortField, setSortField] = useState<SortField>("created_at");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [page, setPage] = useState(() => Number(searchParams.get("page")) || 1);
+  const [pageSize, setPageSize] = useState(() => Number(searchParams.get("size")) || 25);
+  const [sortField, setSortField] = useState<SortField>(() => (searchParams.get("sort") as SortField) || "created_at");
+  const [sortDir, setSortDir] = useState<SortDir>(() => (searchParams.get("dir") as SortDir) || "desc");
+  const isSearching = search !== debouncedSearch || (loading && !!debouncedSearch);
+
+  // Sync state -> URL (omit defaults to keep URLs clean)
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (search) next.set("q", search);
+    if (statusFilter !== "all") next.set("status", statusFilter);
+    if (dateFrom) next.set("from", dateFrom.toISOString().slice(0, 10));
+    if (dateTo) next.set("to", dateTo.toISOString().slice(0, 10));
+    if (sortField !== "created_at") next.set("sort", sortField);
+    if (sortDir !== "desc") next.set("dir", sortDir);
+    if (page !== 1) next.set("page", String(page));
+    if (pageSize !== 25) next.set("size", String(pageSize));
+    setSearchParams(next, { replace: true });
+  }, [search, statusFilter, dateFrom, dateTo, sortField, sortDir, page, pageSize, setSearchParams]);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -256,7 +282,13 @@ const AdminTransactions = () => {
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search transactions..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-muted/50 border-border" />
+          <Input placeholder="Search transactions..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 pr-24 bg-muted/50 border-border" />
+          {isSearching && (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              searching…
+            </span>
+          )}
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-48 bg-muted/50 border-border">
@@ -333,7 +365,7 @@ const AdminTransactions = () => {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+        <TableSkeleton columns={8} rows={Math.min(pageSize, 10)} />
       ) : (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-border bg-card overflow-hidden">
           <Table>

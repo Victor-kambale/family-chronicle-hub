@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import TablePagination from "@/components/admin/TablePagination";
+import TableSkeleton from "@/components/admin/TableSkeleton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 interface RefundEntry {
@@ -38,16 +40,35 @@ const REFUND_REASONS = [
 ];
 
 const AdminRefundLog = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [refunds, setRefunds] = useState<RefundEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const debouncedSearch = useDebouncedValue(search, 350);
-  const [reasonFilter, setReasonFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState<Date | undefined>();
-  const [dateTo, setDateTo] = useState<Date | undefined>();
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [reasonFilter, setReasonFilter] = useState(() => searchParams.get("reason") ?? "all");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(() => {
+    const v = searchParams.get("from"); return v ? new Date(v) : undefined;
+  });
+  const [dateTo, setDateTo] = useState<Date | undefined>(() => {
+    const v = searchParams.get("to"); return v ? new Date(v) : undefined;
+  });
+  const [page, setPage] = useState(() => Number(searchParams.get("page")) || 1);
+  const [pageSize, setPageSize] = useState(() => Number(searchParams.get("size")) || 25);
+  const isSearching = search !== debouncedSearch || (loading && !!debouncedSearch);
+
+  // Sync state -> URL
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (search) next.set("q", search);
+    if (reasonFilter !== "all") next.set("reason", reasonFilter);
+    if (dateFrom) next.set("from", dateFrom.toISOString().slice(0, 10));
+    if (dateTo) next.set("to", dateTo.toISOString().slice(0, 10));
+    if (page !== 1) next.set("page", String(page));
+    if (pageSize !== 25) next.set("size", String(pageSize));
+    setSearchParams(next, { replace: true });
+  }, [search, reasonFilter, dateFrom, dateTo, page, pageSize, setSearchParams]);
+
 
   useEffect(() => {
     const fetchRefunds = async () => {
@@ -122,8 +143,14 @@ const AdminRefundLog = () => {
             placeholder="Search refunds..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 bg-muted/50 border-border"
+            className="pl-10 pr-24 bg-muted/50 border-border"
           />
+          {isSearching && (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              searching…
+            </span>
+          )}
         </div>
         <Select value={reasonFilter} onValueChange={setReasonFilter}>
           <SelectTrigger className="w-52 bg-muted/50 border-border">
@@ -166,9 +193,7 @@ const AdminRefundLog = () => {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        </div>
+        <TableSkeleton columns={7} rows={Math.min(pageSize, 10)} />
       ) : (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl border border-border bg-card overflow-hidden">
           <Table>
