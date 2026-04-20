@@ -2,7 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, BarChart3,
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
-  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet, RotateCcw
+  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet, RotateCcw, Keyboard
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import AdminOnboardingTour from "@/components/admin/AdminOnboardingTour";
+import KeyboardShortcutsDialog from "@/components/admin/KeyboardShortcutsDialog";
 import { AdminThemeProvider, useAdminTheme } from "@/hooks/useAdminTheme";
 
 const adminNavItems = [
@@ -214,6 +215,17 @@ const AdminLayoutInner = () => {
               {mode === "dark" ? <Sun className="h-4 w-4 text-primary" /> : <Moon className="h-4 w-4 text-muted-foreground" />}
             </Button>
 
+            {/* Keyboard shortcuts hint */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }))}
+              className="rounded-lg hover:bg-muted hidden sm:flex"
+              title="Keyboard shortcuts (press ?)"
+            >
+              <Keyboard className="h-4 w-4 text-muted-foreground" />
+            </Button>
+
             {/* Notifications */}
             <button className="p-2 rounded-lg hover:bg-muted transition-colors relative">
               <Bell className="h-5 w-5 text-muted-foreground" />
@@ -241,6 +253,9 @@ const AdminLayoutInner = () => {
 
       {/* Onboarding Tour */}
       <AdminOnboardingTour />
+
+      {/* Keyboard shortcuts help (toggled with `?`) */}
+      <KeyboardShortcutsDialog />
     </div>
   );
 };
