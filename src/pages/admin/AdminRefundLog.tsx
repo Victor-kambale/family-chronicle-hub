@@ -210,6 +210,11 @@ const AdminRefundLog = () => {
             Clear filters
           </Button>
         )}
+        <SavedViews
+          pageKey="refunds"
+          basePath="/admin/refunds"
+          currentQuery={searchParams.toString()}
+        />
       </div>
 
       {loading ? (
