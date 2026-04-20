@@ -70,6 +70,37 @@ const AdminTransactions = () => {
     setSearchParams(next, { replace: true });
   }, [search, statusFilter, dateFrom, dateTo, sortField, sortDir, page, pageSize, setSearchParams]);
 
+  // Keyboard shortcuts: '/' focuses search, j/k moves row focus, Enter opens row's receipt
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.isContentEditable ||
+        target?.getAttribute("role") === "combobox";
+
+      if (e.key === "/" && !inField) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+      if (inField) return;
+      if (e.key === "j") { e.preventDefault(); setFocusedRow((i) => Math.min(i + 1, transactions.length - 1)); }
+      if (e.key === "k") { e.preventDefault(); setFocusedRow((i) => Math.max(i - 1, 0)); }
+      if (e.key === "Enter") {
+        const t = transactions[focusedRow];
+        if (t?.status === "completed") window.open(`/receipt/${t.id}`, "_blank");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [transactions, focusedRow]);
+
+  // Reset focused row whenever the page contents change
+  useEffect(() => { setFocusedRow(0); }, [transactions]);
+
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -340,6 +371,11 @@ const AdminTransactions = () => {
         {(dateFrom || dateTo) && (
           <Button variant="ghost" size="sm" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>Clear dates</Button>
         )}
+        <SavedViews
+          pageKey="transactions"
+          basePath="/admin/transactions"
+          currentQuery={searchParams.toString()}
+        />
         <Button variant="outline" className="gap-2 bg-muted/50 border-border" onClick={exportCSV}>
           <Download className="h-4 w-4" /> Export CSV
         </Button>
@@ -424,10 +460,18 @@ const AdminTransactions = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pageRows.map((t) => {
+              {pageRows.map((t, idx) => {
                 const isPending = t.status === "pending_verification" || t.status === "pending";
+                const isFocused = idx === focusedRow;
                 return (
-                  <TableRow key={t.id} className={cn("border-border hover:bg-muted/20", selected.has(t.id) && "bg-primary/5")}>
+                  <TableRow
+                    key={t.id}
+                    className={cn(
+                      "border-border hover:bg-muted/20 transition-colors",
+                      selected.has(t.id) && "bg-primary/5",
+                      isFocused && "bg-primary/10 ring-1 ring-inset ring-primary/30",
+                    )}
+                  >
                     <TableCell>
                       {isPending ? (
                         <Checkbox
