@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,6 +14,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import TablePagination from "@/components/admin/TablePagination";
 import TableSkeleton from "@/components/admin/TableSkeleton";
+import SavedViews from "@/components/admin/SavedViews";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 interface RefundEntry {
@@ -56,6 +57,7 @@ const AdminRefundLog = () => {
   const [page, setPage] = useState(() => Number(searchParams.get("page")) || 1);
   const [pageSize, setPageSize] = useState(() => Number(searchParams.get("size")) || 25);
   const isSearching = search !== debouncedSearch || (loading && !!debouncedSearch);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Sync state -> URL
   useEffect(() => {
@@ -69,6 +71,20 @@ const AdminRefundLog = () => {
     setSearchParams(next, { replace: true });
   }, [search, reasonFilter, dateFrom, dateTo, page, pageSize, setSearchParams]);
 
+  // '/' focuses the search input
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const inField = t?.tagName === "INPUT" || t?.tagName === "TEXTAREA" || t?.isContentEditable;
+      if (e.key === "/" && !inField) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const fetchRefunds = async () => {
@@ -140,7 +156,8 @@ const AdminRefundLog = () => {
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search refunds..."
+            ref={searchInputRef}
+            placeholder="Search refunds… (press /)"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10 pr-24 bg-muted/50 border-border"
@@ -152,6 +169,9 @@ const AdminRefundLog = () => {
             </span>
           )}
         </div>
+        <Badge variant="outline" className="self-center font-mono text-xs px-2.5 py-1 bg-muted/30 border-border">
+          {loading ? "…" : totalCount.toLocaleString()} {totalCount === 1 ? "result" : "results"}
+        </Badge>
         <Select value={reasonFilter} onValueChange={setReasonFilter}>
           <SelectTrigger className="w-52 bg-muted/50 border-border">
             <SelectValue placeholder="Reason" />
