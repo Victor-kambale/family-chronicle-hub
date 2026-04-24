@@ -48,28 +48,37 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_pinned: boolean
           is_shared: boolean
+          last_used_at: string | null
           name: string
           page: string
           query_string: string
+          use_count: number
           user_id: string
         }
         Insert: {
           created_at?: string
           id?: string
+          is_pinned?: boolean
           is_shared?: boolean
+          last_used_at?: string | null
           name: string
           page: string
           query_string: string
+          use_count?: number
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
+          is_pinned?: boolean
           is_shared?: boolean
+          last_used_at?: string | null
           name?: string
           page?: string
           query_string?: string
+          use_count?: number
           user_id?: string
         }
         Relationships: []
@@ -301,6 +310,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      increment_saved_view_usage: {
+        Args: { _view_id: string }
+        Returns: undefined
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
     }
