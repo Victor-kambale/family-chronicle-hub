@@ -49,6 +49,7 @@ export type Database = {
           created_at: string
           id: string
           is_pinned: boolean
+          is_public: boolean
           is_shared: boolean
           last_used_at: string | null
           name: string
@@ -61,6 +62,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_pinned?: boolean
+          is_public?: boolean
           is_shared?: boolean
           last_used_at?: string | null
           name: string
@@ -73,6 +75,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_pinned?: boolean
+          is_public?: boolean
           is_shared?: boolean
           last_used_at?: string | null
           name?: string
