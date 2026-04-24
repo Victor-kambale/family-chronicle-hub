@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, KeyboardEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,16 +6,18 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
   Bookmark, BookmarkPlus, Trash2, Loader2, Users, User as UserIcon,
-  Share2, Pin, PinOff, TrendingUp,
+  Share2, Pin, PinOff, TrendingUp, Globe, Search, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 interface SavedView {
   id: string;
@@ -23,6 +25,7 @@ interface SavedView {
   name: string;
   query_string: string;
   is_shared: boolean;
+  is_public: boolean;
   is_pinned: boolean;
   use_count: number;
   created_at: string;
@@ -30,19 +33,15 @@ interface SavedView {
 }
 
 interface SavedViewsProps {
-  /** Logical page key, e.g. "transactions" */
   pageKey: string;
-  /** Current URL query string (without the leading "?") to save when the user clicks Save */
   currentQuery: string;
-  /** Base path to navigate to when applying a view, e.g. "/admin/transactions" */
   basePath: string;
 }
 
 const MAX_PINS = 2;
 
-/**
- * Default smart presets seeded once per admin per page on first visit.
- */
+type ShareMode = "private" | "team" | "public";
+
 const DEFAULT_PRESETS: Record<string, { name: string; query_string: string }[]> = {
   transactions: [
     { name: "Pending verification", query_string: "status=pending_verification" },
@@ -64,34 +63,63 @@ const DEFAULT_PRESETS: Record<string, { name: string; query_string: string }[]> 
   ],
 };
 
+/** Audit-log helper — fire-and-forget, never blocks UI */
+const logAudit = async (
+  action: string,
+  targetId: string,
+  details: Record<string, unknown>,
+) => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase.from("activity_logs").insert({
+    user_id: user.id,
+    action,
+    target_type: "saved_view",
+    target_id: targetId,
+    details,
+  });
+};
+
 const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
   const navigate = useNavigate();
   const [views, setViews] = useState<SavedView[]>([]);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
-  const [shareNew, setShareNew] = useState(false);
+  const [shareMode, setShareMode] = useState<ShareMode>("private");
+  const [confirmPublic, setConfirmPublic] = useState(false);
   const [saving, setSaving] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [recentlyAppliedId, setRecentlyAppliedId] = useState<string | null>(null);
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [pinReplaceDialog, setPinReplaceDialog] = useState<{ incoming: SavedView; toReplace: SavedView } | null>(null);
+  const [publicConfirmDialog, setPublicConfirmDialog] = useState<{ view: SavedView } | { pendingSave: true } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkSelection, setBulkSelection] = useState<Set<string>>(new Set());
+  const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 250);
   const seededRef = useRef(false);
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const fetchViews = async () => {
+  const fetchViews = async (search = "") => {
     setLoading(true);
-    const { data } = await supabase
+    let query = supabase
       .from("admin_saved_views")
-      .select("id, user_id, name, query_string, is_shared, is_pinned, use_count, created_at")
+      .select("id, user_id, name, query_string, is_shared, is_public, is_pinned, use_count, created_at")
       .eq("page", pageKey)
       .order("use_count", { ascending: false })
       .order("created_at", { ascending: false });
 
+    if (search.trim()) {
+      query = query.ilike("name", `%${search.trim()}%`);
+    }
+
+    const { data } = await query;
     const rows = (data as SavedView[]) ?? [];
 
-    // Hydrate creator emails for shared views (we already have our own)
     const sharedUserIds = Array.from(
-      new Set(rows.filter((v) => v.is_shared).map((v) => v.user_id))
+      new Set(rows.filter((v) => v.is_shared || v.is_public).map((v) => v.user_id))
     );
     let emailMap: Record<string, string> = {};
     if (sharedUserIds.length > 0) {
@@ -107,7 +135,13 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
     return enriched;
   };
 
-  // On mount: load views, then seed defaults once if this admin has none for this page
+  // Refetch when debounced search changes (server-side filter)
+  useEffect(() => {
+    fetchViews(debouncedSearch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, pageKey]);
+
+  // On mount: seed defaults once if this admin has none
   useEffect(() => {
     let cancelled = false;
     const init = async () => {
@@ -138,40 +172,65 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageKey]);
 
+  // Return focus to trigger when popover closes
+  useEffect(() => {
+    if (!open) {
+      // Defer to allow Radix's own focus restoration to settle
+      const t = setTimeout(() => triggerRef.current?.focus(), 0);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
+
+  const performSave = async (mode: ShareMode) => {
+    setSaving(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setSaving(false); return; }
+    const insert = {
+      user_id: user.id,
+      page: pageKey,
+      name: name.trim(),
+      query_string: currentQuery,
+      is_shared: mode === "team",
+      is_public: mode === "public",
+    };
+    const { data, error } = await supabase
+      .from("admin_saved_views")
+      .insert(insert)
+      .select("id")
+      .single();
+    if (error) {
+      toast.error("Failed to save view");
+    } else {
+      const label = mode === "public" ? " — shared publicly" : mode === "team" ? " — shared with team" : "";
+      toast.success(`Saved "${name.trim()}"${label}`);
+      if (data?.id) {
+        logAudit("saved_view_created", data.id, { name: name.trim(), share_mode: mode, page: pageKey });
+      }
+      setName("");
+      setShareMode("private");
+      await fetchViews(debouncedSearch);
+    }
+    setSaving(false);
+  };
+
   const handleSave = async () => {
     if (!name.trim()) {
       toast.error("Name your view first");
       return;
     }
-    setSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaving(false); return; }
-    const { error } = await supabase.from("admin_saved_views").insert({
-      user_id: user.id,
-      page: pageKey,
-      name: name.trim(),
-      query_string: currentQuery,
-      is_shared: shareNew,
-    });
-    if (error) {
-      toast.error("Failed to save view");
-    } else {
-      toast.success(`Saved "${name.trim()}"${shareNew ? " — shared with team" : ""}`);
-      setName("");
-      setShareNew(false);
-      await fetchViews();
+    if (shareMode === "public") {
+      setPublicConfirmDialog({ pendingSave: true });
+      return;
     }
-    setSaving(false);
+    await performSave(shareMode);
   };
 
   const applyView = async (view: SavedView) => {
-    // Optimistic local bump so the popover re-sorts immediately
     setViews((vs) =>
       [...vs]
         .map((v) => (v.id === view.id ? { ...v, use_count: v.use_count + 1 } : v))
         .sort((a, b) => b.use_count - a.use_count || +new Date(b.created_at) - +new Date(a.created_at))
     );
-    // Highlight that the usage just bumped
     setRecentlyAppliedId(view.id);
     setTimeout(() => {
       setRecentlyAppliedId((id) => (id === view.id ? null : id));
@@ -180,38 +239,79 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
       description: `Usage updated (${view.use_count + 1})`,
       duration: 1800,
     });
-    // Fire-and-forget RPC bump
     supabase.rpc("increment_saved_view_usage", { _view_id: view.id }).then(() => {});
+    logAudit("saved_view_applied", view.id, { name: view.name, page: pageKey });
+    setOpen(false);
     navigate(`${basePath}${view.query_string ? `?${view.query_string}` : ""}`);
   };
 
-  const handleDelete = async (id: string, e: React.MouseEvent | React.KeyboardEvent) => {
+  const handleDelete = async (view: SavedView, e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
-    const { error } = await supabase.from("admin_saved_views").delete().eq("id", id);
+    const { error } = await supabase.from("admin_saved_views").delete().eq("id", view.id);
     if (error) {
       toast.error("Failed to delete");
     } else {
       toast.success("View deleted");
-      setViews((v) => v.filter((x) => x.id !== id));
+      setViews((v) => v.filter((x) => x.id !== view.id));
+      logAudit("saved_view_deleted", view.id, { name: view.name, page: pageKey });
     }
   };
 
-  const persistShare = async (view: SavedView, next: boolean) => {
+  const persistShareFlags = async (
+    view: SavedView,
+    next: { is_shared?: boolean; is_public?: boolean },
+  ) => {
+    const update = { ...next };
     const { error } = await supabase
       .from("admin_saved_views")
-      .update({ is_shared: next })
+      .update(update)
       .eq("id", view.id);
     if (error) {
       toast.error("Failed to update sharing");
-    } else {
-      toast.success(next ? "Shared with team" : "Made private");
-      setViews((vs) => vs.map((v) => (v.id === view.id ? { ...v, is_shared: next } : v)));
+      return false;
+    }
+    setViews((vs) => vs.map((v) => (v.id === view.id ? { ...v, ...update } : v)));
+    return true;
+  };
+
+  const handleToggleTeamShare = async (view: SavedView, e: React.MouseEvent | React.KeyboardEvent) => {
+    e.stopPropagation();
+    const next = !view.is_shared;
+    const ok = await persistShareFlags(view, { is_shared: next });
+    if (ok) {
+      toast.success(next ? "Shared with admin team" : "Removed from team");
+      logAudit(next ? "saved_view_shared_team" : "saved_view_unshared_team", view.id, { name: view.name });
     }
   };
 
-  const handleToggleShare = (view: SavedView, e: React.MouseEvent | React.KeyboardEvent) => {
+  const handleTogglePublicShare = async (view: SavedView, e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
-    persistShare(view, !view.is_shared);
+    if (!view.is_public) {
+      // Require explicit confirmation before going public
+      setPublicConfirmDialog({ view });
+      return;
+    }
+    const ok = await persistShareFlags(view, { is_public: false });
+    if (ok) {
+      toast.success("Public sharing disabled");
+      logAudit("saved_view_unshared_public", view.id, { name: view.name });
+    }
+  };
+
+  const confirmPublicShare = async () => {
+    if (!publicConfirmDialog) return;
+    if ("pendingSave" in publicConfirmDialog) {
+      setPublicConfirmDialog(null);
+      await performSave("public");
+      return;
+    }
+    const view = publicConfirmDialog.view;
+    setPublicConfirmDialog(null);
+    const ok = await persistShareFlags(view, { is_public: true });
+    if (ok) {
+      toast.success("Now shared publicly with everyone signed in");
+      logAudit("saved_view_shared_public", view.id, { name: view.name });
+    }
   };
 
   const persistPin = async (viewId: string, next: boolean) => {
@@ -230,11 +330,9 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
   const handleTogglePin = async (view: SavedView, e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
     const next = !view.is_pinned;
-
     if (next) {
       const myPins = views.filter((v) => v.user_id === currentUserId && v.is_pinned);
       if (myPins.length >= MAX_PINS) {
-        // Show confirmation that explains which pin will be replaced (oldest = lowest use)
         const toReplace = [...myPins].sort(
           (a, b) => a.use_count - b.use_count || +new Date(a.created_at) - +new Date(b.created_at)
         )[0];
@@ -242,9 +340,11 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
         return;
       }
     }
-
     const ok = await persistPin(view.id, next);
-    if (ok) toast.success(next ? "Pinned to quick access" : "Unpinned");
+    if (ok) {
+      toast.success(next ? "Pinned to quick access" : "Unpinned");
+      logAudit(next ? "saved_view_pinned" : "saved_view_unpinned", view.id, { name: view.name });
+    }
   };
 
   const confirmPinReplace = async () => {
@@ -255,16 +355,53 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
     if (!unpinned) return;
     const pinned = await persistPin(incoming.id, true);
     if (pinned) {
-      toast.success(`Pinned "${incoming.name}"`, {
-        description: `Replaced "${toReplace.name}"`,
-      });
+      toast.success(`Pinned "${incoming.name}"`, { description: `Replaced "${toReplace.name}"` });
+      logAudit("saved_view_pinned", incoming.id, { name: incoming.name, replaced: toReplace.name });
+      logAudit("saved_view_unpinned", toReplace.id, { name: toReplace.name, replaced_by: incoming.name });
     }
   };
 
-  // Pinned views owned by the current admin show in the quick-access bar
-  const myPinned = views.filter((v) => v.is_pinned && v.user_id === currentUserId);
+  const myPinned = useMemo(
+    () => views.filter((v) => v.is_pinned && v.user_id === currentUserId),
+    [views, currentUserId],
+  );
 
-  // Keyboard navigation inside the popover list
+  const toggleBulkSelect = (id: string) => {
+    setBulkSelection((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleBulkUnpin = async () => {
+    if (bulkSelection.size === 0) return;
+    const ids = Array.from(bulkSelection);
+    const { error } = await supabase
+      .from("admin_saved_views")
+      .update({ is_pinned: false })
+      .in("id", ids);
+    if (error) {
+      toast.error("Failed to unpin selection");
+      return;
+    }
+    setViews((vs) => vs.map((v) => (ids.includes(v.id) ? { ...v, is_pinned: false } : v)));
+    toast.success(`Unpinned ${ids.length} view${ids.length === 1 ? "" : "s"}`);
+    ids.forEach((id) => {
+      const v = views.find((x) => x.id === id);
+      if (v) logAudit("saved_view_unpinned", id, { name: v.name, bulk: true });
+    });
+    setBulkSelection(new Set());
+    setBulkMode(false);
+  };
+
+  const exitBulkMode = () => {
+    setBulkMode(false);
+    setBulkSelection(new Set());
+  };
+
+  // Keyboard nav
   const onListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (views.length === 0) return;
     const focused = focusedIndex >= 0 && focusedIndex < views.length ? views[focusedIndex] : null;
@@ -287,14 +424,13 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
       handleTogglePin(focused, e);
     } else if ((e.key === "s" || e.key === "S") && focused && focused.user_id === currentUserId) {
       e.preventDefault();
-      handleToggleShare(focused, e);
+      handleToggleTeamShare(focused, e);
     } else if ((e.key === "Delete" || e.key === "Backspace") && focused && focused.user_id === currentUserId) {
       e.preventDefault();
-      handleDelete(focused.id, e);
+      handleDelete(focused, e);
     }
   };
 
-  // Quick-access bar keyboard support: left/right + Enter to apply, U to unpin
   const onPinnedBarKeyDown = (e: KeyboardEvent<HTMLButtonElement>, view: SavedView, index: number) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
@@ -313,34 +449,91 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
       {/* Quick-access pinned bar */}
       {myPinned.length > 0 && (
         <div className="flex items-center gap-1.5" role="toolbar" aria-label="Pinned saved views">
-          {myPinned.map((v, i) => (
-            <Button
-              key={v.id}
-              id={`pinned-quick-${v.id}`}
-              size="sm"
-              variant="outline"
-              onClick={() => applyView(v)}
-              onKeyDown={(e) => onPinnedBarKeyDown(e, v, i)}
-              className={`h-9 gap-1.5 bg-primary/5 border-primary/30 text-foreground hover:bg-primary/10 transition-colors ${
-                recentlyAppliedId === v.id ? "ring-2 ring-primary/60 bg-primary/15" : ""
-              }`}
-              title={`Apply "${v.name}" — press U to unpin`}
-            >
-              <Pin className="h-3 w-3 text-primary fill-primary" />
-              <span className="max-w-[120px] truncate">{v.name}</span>
-            </Button>
-          ))}
+          {bulkMode ? (
+            <>
+              {myPinned.map((v) => (
+                <label
+                  key={v.id}
+                  className={`flex items-center gap-2 h-9 px-2.5 rounded-md border cursor-pointer transition-colors ${
+                    bulkSelection.has(v.id)
+                      ? "bg-primary/15 border-primary/50"
+                      : "bg-muted/40 border-border hover:bg-muted"
+                  }`}
+                >
+                  <Checkbox
+                    checked={bulkSelection.has(v.id)}
+                    onCheckedChange={() => toggleBulkSelect(v.id)}
+                    aria-label={`Select ${v.name}`}
+                  />
+                  <Pin className="h-3 w-3 text-primary fill-primary" />
+                  <span className="text-sm max-w-[120px] truncate">{v.name}</span>
+                </label>
+              ))}
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={handleBulkUnpin}
+                disabled={bulkSelection.size === 0}
+                className="h-9 gap-1"
+              >
+                <PinOff className="h-3.5 w-3.5" />
+                Unpin {bulkSelection.size > 0 ? `(${bulkSelection.size})` : ""}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={exitBulkMode} className="h-9" aria-label="Exit bulk mode">
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </>
+          ) : (
+            <>
+              {myPinned.map((v, i) => (
+                <Button
+                  key={v.id}
+                  id={`pinned-quick-${v.id}`}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => applyView(v)}
+                  onKeyDown={(e) => onPinnedBarKeyDown(e, v, i)}
+                  className={`h-9 gap-1.5 bg-primary/5 border-primary/30 text-foreground hover:bg-primary/10 transition-colors ${
+                    recentlyAppliedId === v.id ? "ring-2 ring-primary/60 bg-primary/15" : ""
+                  }`}
+                  title={`Apply "${v.name}" — press U to unpin`}
+                >
+                  <Pin className="h-3 w-3 text-primary fill-primary" />
+                  <span className="max-w-[120px] truncate">{v.name}</span>
+                </Button>
+              ))}
+              {myPinned.length > 1 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setBulkMode(true)}
+                  className="h-9 text-xs text-muted-foreground hover:text-foreground"
+                  title="Select multiple to unpin"
+                >
+                  Select
+                </Button>
+              )}
+            </>
+          )}
         </div>
       )}
 
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="outline" className="gap-2 bg-muted/50 border-border">
+          <Button ref={triggerRef} variant="outline" className="gap-2 bg-muted/50 border-border">
             <Bookmark className="h-4 w-4" />
             Views {views.length > 0 && <span className="text-xs text-muted-foreground">({views.length})</span>}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[26rem] p-0" align="end">
+        <PopoverContent
+          className="w-[26rem] p-0"
+          align="end"
+          // Radix already traps focus by default; we just ensure return-to-trigger via the open effect
+          onOpenAutoFocus={(e) => {
+            // Allow default — Radix focuses first focusable inside
+          }}
+        >
+          {/* Save block */}
           <div className="p-3 border-b border-border space-y-2">
             <p className="text-xs font-medium text-muted-foreground">Save current filters as…</p>
             <div className="flex gap-2">
@@ -356,31 +549,73 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
                 Save
               </Button>
             </div>
-            <div className="flex items-center justify-between pt-1">
-              <Label htmlFor="share-new" className="text-xs text-muted-foreground flex items-center gap-1.5 cursor-pointer">
-                <Share2 className="h-3 w-3" />
-                Share with all admins
-              </Label>
-              <Switch id="share-new" checked={shareNew} onCheckedChange={setShareNew} />
+            {/* Share mode selector */}
+            <div className="space-y-1.5 pt-1">
+              <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">Visibility</Label>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  { v: "private", icon: UserIcon, label: "Private" },
+                  { v: "team", icon: Users, label: "Team" },
+                  { v: "public", icon: Globe, label: "Public" },
+                ] as const).map(({ v, icon: Icon, label }) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setShareMode(v)}
+                    className={`flex flex-col items-center gap-1 px-2 py-1.5 rounded-md border text-[11px] transition-colors ${
+                      shareMode === v
+                        ? "bg-primary/10 border-primary/40 text-primary"
+                        : "bg-muted/40 border-border text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {shareMode === "public" && (
+                <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">
+                  Public views are visible to <strong>every signed-in user</strong>. You'll be asked to confirm.
+                </p>
+              )}
             </div>
+          </div>
+
+          {/* Server-side search */}
+          <div className="p-2 border-b border-border/60 relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search saved views…"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="h-8 pl-7 text-xs"
+              aria-label="Search saved views"
+            />
+            {searchTerm !== debouncedSearch && (
+              <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-3 w-3 animate-spin text-muted-foreground" />
+            )}
           </div>
 
           {/* Keyboard hints */}
           {views.length > 0 && (
             <div className="px-3 py-1.5 bg-muted/30 border-b border-border/40 text-[10px] text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5">
-              <span><kbd className="px-1 rounded bg-background border border-border font-mono">↑↓</kbd> navigate</span>
+              <span><kbd className="px-1 rounded bg-background border border-border font-mono">↑↓</kbd> nav</span>
               <span><kbd className="px-1 rounded bg-background border border-border font-mono">↵</kbd> apply</span>
               <span><kbd className="px-1 rounded bg-background border border-border font-mono">P</kbd> pin</span>
-              <span><kbd className="px-1 rounded bg-background border border-border font-mono">S</kbd> share</span>
+              <span><kbd className="px-1 rounded bg-background border border-border font-mono">S</kbd> team</span>
               <span><kbd className="px-1 rounded bg-background border border-border font-mono">⌫</kbd> delete</span>
             </div>
           )}
 
           <div className="max-h-80 overflow-y-auto outline-none" onKeyDown={onListKeyDown} tabIndex={-1}>
             {loading ? (
-              <div className="p-4 text-center text-xs text-muted-foreground">Loading…</div>
+              <div className="p-4 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                <Loader2 className="h-3 w-3 animate-spin" /> Loading…
+              </div>
             ) : views.length === 0 ? (
-              <div className="p-4 text-center text-xs text-muted-foreground">No saved views yet</div>
+              <div className="p-4 text-center text-xs text-muted-foreground">
+                {debouncedSearch ? `No views match "${debouncedSearch}"` : "No saved views yet"}
+              </div>
             ) : (
               views.map((v, idx) => {
                 const mine = v.user_id === currentUserId;
@@ -402,7 +637,12 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
                           <Pin className="h-3 w-3 text-primary fill-primary shrink-0" />
                         )}
                         <p className="text-sm font-medium text-foreground truncate">{v.name}</p>
-                        {v.is_shared && (
+                        {v.is_public && (
+                          <Badge variant="outline" className="h-4 px-1.5 text-[10px] gap-1 bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-400">
+                            <Globe className="h-2.5 w-2.5" /> Public
+                          </Badge>
+                        )}
+                        {v.is_shared && !v.is_public && (
                           <Badge variant="outline" className="h-4 px-1.5 text-[10px] gap-1 bg-primary/10 border-primary/30 text-primary">
                             <Users className="h-2.5 w-2.5" /> Team
                           </Badge>
@@ -439,7 +679,7 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
                           variant="ghost"
                           className={`h-7 w-7 p-0 ${v.is_pinned ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
                           onClick={(e) => handleTogglePin(v, e)}
-                          title={v.is_pinned ? "Unpin" : `Pin to quick access (max ${MAX_PINS})`}
+                          title={v.is_pinned ? "Unpin" : `Pin (max ${MAX_PINS})`}
                           aria-label={v.is_pinned ? "Unpin" : "Pin"}
                         >
                           {v.is_pinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
@@ -448,17 +688,27 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
                           size="sm"
                           variant="ghost"
                           className={`h-7 w-7 p-0 ${v.is_shared ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
-                          onClick={(e) => handleToggleShare(v, e)}
-                          title={v.is_shared ? "Make private" : "Share with team"}
-                          aria-label={v.is_shared ? "Unshare" : "Share"}
+                          onClick={(e) => handleToggleTeamShare(v, e)}
+                          title={v.is_shared ? "Unshare from team" : "Share with admin team"}
+                          aria-label={v.is_shared ? "Unshare team" : "Share team"}
                         >
                           <Share2 className="h-3 w-3" />
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
+                          className={`h-7 w-7 p-0 ${v.is_public ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground hover:text-amber-600 dark:hover:text-amber-400"}`}
+                          onClick={(e) => handleTogglePublicShare(v, e)}
+                          title={v.is_public ? "Disable public sharing" : "Share publicly (requires confirmation)"}
+                          aria-label={v.is_public ? "Disable public" : "Share publicly"}
+                        >
+                          <Globe className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
                           className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-                          onClick={(e) => handleDelete(v.id, e)}
+                          onClick={(e) => handleDelete(v, e)}
                           aria-label={`Delete ${v.name}`}
                         >
                           <Trash2 className="h-3 w-3" />
@@ -505,6 +755,45 @@ const SavedViews = ({ pageKey, currentQuery, basePath }: SavedViewsProps) => {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={confirmPinReplace}>Replace pin</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Public share confirmation */}
+      <AlertDialog open={!!publicConfirmDialog} onOpenChange={(o) => !o && setPublicConfirmDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              Share publicly?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 pt-2">
+                <p className="text-sm text-muted-foreground">
+                  Public views are visible to <strong className="text-foreground">every signed-in user</strong>,
+                  not just admins. Make sure the filter doesn't reveal anything sensitive.
+                </p>
+                <label className="flex items-start gap-2 px-3 py-2 rounded-md bg-amber-500/10 border border-amber-500/40 cursor-pointer">
+                  <Checkbox
+                    checked={confirmPublic}
+                    onCheckedChange={(c) => setConfirmPublic(c === true)}
+                    className="mt-0.5"
+                  />
+                  <span className="text-xs text-foreground leading-snug">
+                    I understand this view will be visible to anyone signed in.
+                  </span>
+                </label>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setConfirmPublic(false)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!confirmPublic}
+              onClick={() => { setConfirmPublic(false); confirmPublicShare(); }}
+            >
+              Share publicly
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
