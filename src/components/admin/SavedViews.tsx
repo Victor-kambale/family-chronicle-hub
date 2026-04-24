@@ -76,7 +76,7 @@ const logAudit = async (
     action,
     target_type: "saved_view",
     target_id: targetId,
-    details,
+    details: details as never,
   });
 };
 
