@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -16,14 +17,21 @@ import {
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Calendar } from "@/components/ui/calendar";
 import TableSkeleton from "@/components/admin/TableSkeleton";
+import JsonTreeViewer from "@/components/admin/JsonTreeViewer";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { toast } from "@/hooks/use-toast";
 import {
   Search, ScrollText, Pin, PinOff, Share2, Trash2, Play, Plus,
-  Calendar as CalendarIcon, Download, X, Filter,
+  Calendar as CalendarIcon, Download, X, Filter, MoreHorizontal,
+  Copy, ArrowUp, ArrowDown, ArrowUpDown, Loader2,
 } from "lucide-react";
 
 interface AuditRow {
@@ -38,15 +46,9 @@ interface AuditRow {
 }
 
 const SAVED_VIEW_ACTIONS = [
-  "saved_view_created",
-  "saved_view_applied",
-  "saved_view_pinned",
-  "saved_view_unpinned",
-  "saved_view_shared_team",
-  "saved_view_unshared_team",
-  "saved_view_shared_public",
-  "saved_view_unshared_public",
-  "saved_view_deleted",
+  "saved_view_created", "saved_view_applied", "saved_view_pinned", "saved_view_unpinned",
+  "saved_view_shared_team", "saved_view_unshared_team", "saved_view_shared_public",
+  "saved_view_unshared_public", "saved_view_deleted",
 ];
 
 const ACTION_META: Record<string, { label: string; icon: typeof Pin; tone: string; group: string }> = {
@@ -62,13 +64,23 @@ const ACTION_META: Record<string, { label: string; icon: typeof Pin; tone: strin
 };
 
 const GROUP_LABEL: Record<string, string> = {
-  all: "All actions",
-  apply: "Apply",
-  pin: "Pin / Unpin",
-  share: "Share",
-  delete: "Delete",
-  create: "Create",
+  all: "All actions", apply: "Apply", pin: "Pin / Unpin",
+  share: "Share", delete: "Delete", create: "Create",
 };
+
+const GROUP_TO_ACTIONS: Record<string, string[]> = {
+  all: SAVED_VIEW_ACTIONS,
+  apply: ["saved_view_applied"],
+  pin: ["saved_view_pinned", "saved_view_unpinned"],
+  share: ["saved_view_shared_team", "saved_view_unshared_team", "saved_view_shared_public", "saved_view_unshared_public"],
+  delete: ["saved_view_deleted"],
+  create: ["saved_view_created"],
+};
+
+const PAGE_SIZE = 50;
+
+type SortColumn = "created_at" | "action" | "actor_email";
+type SortDir = "asc" | "desc";
 
 const formatTimestamp = (iso: string) => {
   const d = new Date(iso);
@@ -80,79 +92,186 @@ const csvEscape = (v: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-const AdminAuditLog = () => {
-  const [rows, setRows] = useState<AuditRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const debounced = useDebouncedValue(search, 300);
+const copyToClipboard = async (value: string, label: string) => {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast({ title: "Copied", description: `${label} copied to clipboard.` });
+  } catch {
+    toast({ title: "Copy failed", description: "Clipboard not available.", variant: "destructive" });
+  }
+};
 
-  const [actionGroup, setActionGroup] = useState<string>("all");
-  const [fromDate, setFromDate] = useState<Date | undefined>();
-  const [toDate, setToDate] = useState<Date | undefined>();
+const AdminAuditLog = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // ---- URL-backed filter state ----
+  const [search, setSearch] = useState(searchParams.get("q") ?? "");
+  const debounced = useDebouncedValue(search, 300);
+  const [actionGroup, setActionGroup] = useState<string>(searchParams.get("group") ?? "all");
+  const [fromDate, setFromDate] = useState<Date | undefined>(() => {
+    const f = searchParams.get("from"); return f ? new Date(f) : undefined;
+  });
+  const [toDate, setToDate] = useState<Date | undefined>(() => {
+    const t = searchParams.get("to"); return t ? new Date(t) : undefined;
+  });
+  const [sortColumn, setSortColumn] = useState<SortColumn>(
+    (searchParams.get("sort") as SortColumn) || "created_at",
+  );
+  const [sortDir, setSortDir] = useState<SortDir>(
+    (searchParams.get("dir") as SortDir) || "desc",
+  );
+
+  // ---- Data state ----
+  const [rows, setRows] = useState<AuditRow[]>([]);
+  const [emailMap, setEmailMap] = useState<Record<string, string>>({});
+  const [totalCount, setTotalCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [appending, setAppending] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [page, setPage] = useState(0);
 
   const [selected, setSelected] = useState<AuditRow | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
+  // ---- Sync URL on filter changes (replace, not push, to avoid history spam while typing) ----
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      setLoading(true);
-      const { data } = await supabase
+    const next = new URLSearchParams();
+    if (debounced) next.set("q", debounced);
+    if (actionGroup !== "all") next.set("group", actionGroup);
+    if (fromDate) next.set("from", fromDate.toISOString().slice(0, 10));
+    if (toDate) next.set("to", toDate.toISOString().slice(0, 10));
+    if (sortColumn !== "created_at") next.set("sort", sortColumn);
+    if (sortDir !== "desc") next.set("dir", sortDir);
+    setSearchParams(next, { replace: true });
+  }, [debounced, actionGroup, fromDate, toDate, sortColumn, sortDir, setSearchParams]);
+
+  // ---- Server query (with pagination + sorting) ----
+  const fetchPage = useCallback(
+    async (targetPage: number, replace: boolean) => {
+      if (replace) setLoading(true); else setAppending(true);
+
+      const actions = GROUP_TO_ACTIONS[actionGroup] ?? SAVED_VIEW_ACTIONS;
+      const fromIso = fromDate
+        ? new Date(new Date(fromDate).setHours(0, 0, 0, 0)).toISOString()
+        : null;
+      const toIso = toDate
+        ? new Date(new Date(toDate).setHours(23, 59, 59, 999)).toISOString()
+        : null;
+
+      // We sort by created_at or action server-side. actor_email lives on profiles, so for that
+      // sort we fetch by created_at then sort client-side over the loaded set (still scales: server
+      // pagination keeps the working set bounded to PAGE_SIZE * loaded pages).
+      const serverSortColumn = sortColumn === "actor_email" ? "created_at" : sortColumn;
+
+      let query = supabase
         .from("activity_logs")
-        .select("id, user_id, action, target_type, target_id, details, created_at")
-        .in("action", SAVED_VIEW_ACTIONS)
-        .order("created_at", { ascending: false })
-        .limit(500);
+        .select("id, user_id, action, target_type, target_id, details, created_at", { count: "exact" })
+        .in("action", actions);
+
+      if (fromIso) query = query.gte("created_at", fromIso);
+      if (toIso) query = query.lte("created_at", toIso);
+
+      if (debounced.trim()) {
+        const q = debounced.trim();
+        // Search action name OR view-name in details JSON
+        query = query.or(`action.ilike.%${q}%,details->>name.ilike.%${q}%`);
+      }
+
+      const start = targetPage * PAGE_SIZE;
+      const end = start + PAGE_SIZE - 1;
+
+      const { data, error, count } = await query
+        .order(serverSortColumn, { ascending: sortDir === "asc" })
+        .range(start, end);
+
+      if (error) {
+        toast({ title: "Failed to load audit log", description: error.message, variant: "destructive" });
+        if (replace) setLoading(false); else setAppending(false);
+        return;
+      }
 
       const base = (data as AuditRow[]) ?? [];
-      const userIds = Array.from(new Set(base.map((r) => r.user_id)));
-      let emailMap: Record<string, string> = {};
-      if (userIds.length) {
+      setTotalCount(count ?? 0);
+      setHasMore(base.length === PAGE_SIZE && (count ?? 0) > start + base.length);
+
+      // Hydrate actor emails (incremental cache)
+      const missingIds = Array.from(new Set(base.map((r) => r.user_id))).filter((id) => !(id in emailMap));
+      let nextEmailMap = emailMap;
+      if (missingIds.length) {
         const { data: profiles } = await supabase
           .from("profiles")
           .select("user_id, email")
-          .in("user_id", userIds);
-        emailMap = Object.fromEntries((profiles ?? []).map((p) => [p.user_id, p.email]));
+          .in("user_id", missingIds);
+        nextEmailMap = { ...emailMap };
+        (profiles ?? []).forEach((p) => { nextEmailMap[p.user_id] = p.email; });
+        setEmailMap(nextEmailMap);
       }
-      if (cancelled) return;
-      setRows(base.map((r) => ({ ...r, actor_email: emailMap[r.user_id] ?? null })));
-      setLoading(false);
-    };
-    load();
-    return () => { cancelled = true; };
-  }, []);
 
-  const filtered = useMemo(() => {
-    const q = debounced.trim().toLowerCase();
-    const fromTs = fromDate ? new Date(fromDate.setHours(0, 0, 0, 0)).getTime() : null;
-    const toTs = toDate ? new Date(new Date(toDate).setHours(23, 59, 59, 999)).getTime() : null;
-    return rows.filter((r) => {
-      if (actionGroup !== "all") {
-        const g = ACTION_META[r.action]?.group;
-        if (g !== actionGroup) return false;
-      }
-      const ts = new Date(r.created_at).getTime();
-      if (fromTs !== null && ts < fromTs) return false;
-      if (toTs !== null && ts > toTs) return false;
-      if (!q) return true;
-      const name = (r.details as { name?: string } | null)?.name ?? "";
-      return (
-        name.toLowerCase().includes(q) ||
-        (r.actor_email ?? "").toLowerCase().includes(q) ||
-        r.action.toLowerCase().includes(q)
-      );
+      const hydrated = base.map((r) => ({ ...r, actor_email: nextEmailMap[r.user_id] ?? null }));
+      setRows((prev) => (replace ? hydrated : [...prev, ...hydrated]));
+      if (replace) setLoading(false); else setAppending(false);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [actionGroup, debounced, fromDate, toDate, sortColumn, sortDir],
+  );
+
+  // Reset & reload when filters/sort change
+  useEffect(() => {
+    setPage(0);
+    fetchPage(0, true);
+  }, [fetchPage]);
+
+  // ---- Infinite scroll ----
+  useEffect(() => {
+    if (!sentinelRef.current || !hasMore || loading || appending) return;
+    const el = sentinelRef.current;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          const next = page + 1;
+          setPage(next);
+          fetchPage(next, false);
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasMore, loading, appending, page, fetchPage]);
+
+  // Client-side actor_email sort (server can't join across tables here)
+  const displayRows = useMemo(() => {
+    if (sortColumn !== "actor_email") return rows;
+    const copy = [...rows];
+    copy.sort((a, b) => {
+      const av = (a.actor_email ?? "").toLowerCase();
+      const bv = (b.actor_email ?? "").toLowerCase();
+      return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
     });
-  }, [rows, debounced, actionGroup, fromDate, toDate]);
+    return copy;
+  }, [rows, sortColumn, sortDir]);
 
+  // ---- Export CSV (uses currently filtered/loaded rows) ----
   const exportCsv = () => {
-    const header = ["action", "view_name", "admin_email", "timestamp_iso"];
+    const header = [
+      "action", "action_group", "view_name",
+      "actor_id", "actor_email",
+      "target_type", "target_id",
+      "timestamp_iso",
+    ];
     const lines = [header.join(",")];
-    filtered.forEach((r) => {
+    displayRows.forEach((r) => {
+      const meta = ACTION_META[r.action];
       const name = (r.details as { name?: string } | null)?.name ?? "";
       lines.push([
-        csvEscape(ACTION_META[r.action]?.label ?? r.action),
+        csvEscape(meta?.label ?? r.action),
+        csvEscape(meta?.group ?? ""),
         csvEscape(name),
-        csvEscape(r.actor_email ?? "Unknown admin"),
+        csvEscape(r.user_id),
+        csvEscape(r.actor_email ?? ""),
+        csvEscape(r.target_type ?? ""),
+        csvEscape(r.target_id ?? ""),
         csvEscape(r.created_at),
       ].join(","));
     });
@@ -168,13 +287,12 @@ const AdminAuditLog = () => {
   };
 
   const clearFilters = () => {
-    setSearch("");
-    setActionGroup("all");
-    setFromDate(undefined);
-    setToDate(undefined);
+    setSearch(""); setActionGroup("all");
+    setFromDate(undefined); setToDate(undefined);
+    setSortColumn("created_at"); setSortDir("desc");
   };
 
-  const hasFilters = !!search || actionGroup !== "all" || fromDate || toDate;
+  const hasFilters = !!search || actionGroup !== "all" || !!fromDate || !!toDate;
   const isSearching = search !== debounced;
 
   const openDetails = (row: AuditRow, btn: HTMLButtonElement) => {
@@ -185,20 +303,47 @@ const AdminAuditLog = () => {
   const onSheetOpenChange = (open: boolean) => {
     if (!open) {
       setSelected(null);
-      // restore focus to row trigger
       requestAnimationFrame(() => triggerRef.current?.focus());
     }
   };
+
+  const toggleSort = (col: SortColumn) => {
+    if (sortColumn === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortColumn(col);
+      setSortDir(col === "created_at" ? "desc" : "asc");
+    }
+  };
+
+  const SortIcon = ({ col }: { col: SortColumn }) => {
+    if (sortColumn !== col) return <ArrowUpDown className="h-3 w-3 opacity-40" />;
+    return sortDir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />;
+  };
+
+  const SortableHead = ({ col, children, className }: { col: SortColumn; children: React.ReactNode; className?: string }) => (
+    <TableHead className={className} aria-sort={sortColumn === col ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={() => toggleSort(col)}
+        className="inline-flex items-center gap-1.5 font-medium text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+        aria-label={`Sort by ${typeof children === "string" ? children : col}`}
+      >
+        {children}
+        <SortIcon col={col} />
+      </button>
+    </TableHead>
+  );
 
   return (
     <div className="space-y-6" data-testid="admin-audit-log">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center ring-1 ring-primary/10 shadow-sm">
             <ScrollText className="h-5 w-5 text-primary" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-display font-bold">Audit Log</h1>
+            <h1 className="text-2xl font-display font-bold tracking-tight">Audit Log</h1>
             <p className="text-sm text-muted-foreground">Saved view activity across the admin team</p>
           </div>
         </div>
@@ -206,7 +351,7 @@ const AdminAuditLog = () => {
           variant="outline"
           size="sm"
           onClick={exportCsv}
-          disabled={filtered.length === 0}
+          disabled={displayRows.length === 0}
           aria-label="Export filtered audit entries as CSV"
         >
           <Download className="h-4 w-4" />
@@ -215,7 +360,7 @@ const AdminAuditLog = () => {
       </div>
 
       {/* Filters */}
-      <Card>
+      <Card className="border-border/60 shadow-sm">
         <CardContent className="pt-6 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[220px]">
@@ -271,17 +416,12 @@ const AdminAuditLog = () => {
             </Popover>
           </div>
 
-          {/* Active filter chips */}
           {hasFilters && (
             <div className="flex flex-wrap items-center gap-2" role="region" aria-label="Active filters">
               {actionGroup !== "all" && (
                 <Badge variant="secondary" className="gap-1 pl-2 pr-1">
                   {GROUP_LABEL[actionGroup]}
-                  <button
-                    onClick={() => setActionGroup("all")}
-                    className="ml-1 rounded hover:bg-muted-foreground/20 p-0.5"
-                    aria-label={`Remove ${GROUP_LABEL[actionGroup]} filter`}
-                  >
+                  <button onClick={() => setActionGroup("all")} className="ml-1 rounded hover:bg-muted-foreground/20 p-0.5" aria-label={`Remove ${GROUP_LABEL[actionGroup]} filter`}>
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
@@ -304,7 +444,7 @@ const AdminAuditLog = () => {
               )}
               {search && (
                 <Badge variant="secondary" className="gap-1 pl-2 pr-1">
-                  “{search}”
+                  "{search}"
                   <button onClick={() => setSearch("")} className="ml-1 rounded hover:bg-muted-foreground/20 p-0.5" aria-label="Clear search">
                     <X className="h-3 w-3" />
                   </button>
@@ -316,74 +456,134 @@ const AdminAuditLog = () => {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center justify-between">
             <span>Recent activity</span>
-            <Badge variant="outline" data-testid="audit-count">{filtered.length} entries</Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" data-testid="audit-count" className="tabular-nums">
+                {displayRows.length} of {totalCount} entries
+              </Badge>
+            </div>
           </CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <TableSkeleton rows={8} columns={4} />
-          ) : filtered.length === 0 ? (
+            <TableSkeleton rows={8} columns={5} />
+          ) : displayRows.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
               No saved-view audit entries match your filters.
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[180px]">Action</TableHead>
-                  <TableHead>View</TableHead>
-                  <TableHead>Admin</TableHead>
-                  <TableHead className="w-[200px] text-right">When</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((r) => {
-                  const meta = ACTION_META[r.action] ?? { label: r.action, icon: ScrollText, tone: "bg-muted", group: "all" };
-                  const Icon = meta.icon;
-                  const name = (r.details as { name?: string } | null)?.name ?? "—";
-                  return (
-                    <TableRow
-                      key={r.id}
-                      data-testid={`audit-row-${r.action}`}
-                      className="cursor-pointer focus-within:bg-muted/40"
-                    >
-                      <TableCell>
-                        <button
-                          type="button"
-                          onClick={(e) => openDetails(r, e.currentTarget)}
-                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          aria-label={`View details for ${meta.label} on ${name}`}
-                        >
-                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${meta.tone}`}>
-                            <Icon className="h-3 w-3" aria-hidden="true" />
-                            {meta.label}
-                          </span>
-                        </button>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <button
-                          type="button"
-                          onClick={(e) => openDetails(r, e.currentTarget)}
-                          className="text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-                        >
-                          {name}
-                        </button>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground" data-testid="audit-actor">
-                        {r.actor_email ?? "Unknown admin"}
-                      </TableCell>
-                      <TableCell className="text-right text-xs text-muted-foreground tabular-nums" data-testid="audit-timestamp">
-                        {formatTimestamp(r.created_at)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortableHead col="action" className="w-[180px]">Action</SortableHead>
+                    <TableHead>View</TableHead>
+                    <SortableHead col="actor_email">Admin</SortableHead>
+                    <SortableHead col="created_at" className="w-[200px] text-right">When</SortableHead>
+                    <TableHead className="w-[60px]" aria-label="Row actions" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {displayRows.map((r) => {
+                    const meta = ACTION_META[r.action] ?? { label: r.action, icon: ScrollText, tone: "bg-muted", group: "all" };
+                    const Icon = meta.icon;
+                    const name = (r.details as { name?: string } | null)?.name ?? "—";
+                    return (
+                      <TableRow
+                        key={r.id}
+                        data-testid={`audit-row-${r.action}`}
+                        className="group transition-colors hover:bg-muted/40 focus-within:bg-muted/40"
+                      >
+                        <TableCell>
+                          <button
+                            type="button"
+                            onClick={(e) => openDetails(r, e.currentTarget)}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-transform group-hover:scale-[1.02]"
+                            aria-label={`View details for ${meta.label} on ${name}`}
+                          >
+                            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${meta.tone}`}>
+                              <Icon className="h-3 w-3" aria-hidden="true" />
+                              {meta.label}
+                            </span>
+                          </button>
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          <button
+                            type="button"
+                            onClick={(e) => openDetails(r, e.currentTarget)}
+                            className="text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                          >
+                            {name}
+                          </button>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground" data-testid="audit-actor">
+                          {r.actor_email ?? "Unknown admin"}
+                        </TableCell>
+                        <TableCell className="text-right text-xs text-muted-foreground tabular-nums" data-testid="audit-timestamp">
+                          {formatTimestamp(r.created_at)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 opacity-60 group-hover:opacity-100"
+                                aria-label="Row actions"
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuLabel>Copy</DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() => copyToClipboard(r.actor_email ?? "", "Actor email")}
+                                disabled={!r.actor_email}
+                              >
+                                <Copy className="h-4 w-4" /> Copy actor email
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => copyToClipboard(name, "View name")}
+                                disabled={name === "—"}
+                              >
+                                <Copy className="h-4 w-4" /> Copy view name
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => copyToClipboard(r.created_at, "Timestamp")}
+                              >
+                                <Copy className="h-4 w-4" /> Copy timestamp
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => copyToClipboard(JSON.stringify(r, null, 2), "Raw JSON")}
+                              >
+                                <Copy className="h-4 w-4" /> Copy raw JSON
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+
+              {/* Infinite-scroll sentinel */}
+              <div ref={sentinelRef} className="flex items-center justify-center py-4 text-xs text-muted-foreground">
+                {appending ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Loading more…
+                  </span>
+                ) : hasMore ? (
+                  <span>Scroll to load more</span>
+                ) : (
+                  <span>End of results</span>
+                )}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -436,7 +636,6 @@ const AdminAuditLog = () => {
                     </div>
                   </div>
 
-                  {/* Preset metadata */}
                   {Object.keys(details).length > 0 && (
                     <div>
                       <div className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Preset metadata</div>
@@ -454,10 +653,8 @@ const AdminAuditLog = () => {
                   )}
 
                   <div>
-                    <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Raw action JSON</div>
-                    <pre className="rounded-md border bg-muted/40 p-3 text-xs overflow-x-auto">
-{JSON.stringify(selected, null, 2)}
-                    </pre>
+                    <div className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Raw action JSON</div>
+                    <JsonTreeViewer data={selected} defaultOpenDepth={1} />
                   </div>
                 </div>
               </>
