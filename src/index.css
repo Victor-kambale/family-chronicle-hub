@@ -246,6 +246,59 @@
   animation: highlight-pulse 2s ease-out;
 }
 
+/* ===== Phase B: Premium monetization UI ===== */
+@keyframes shimmer {
+  0% { background-position: -1000px 0; }
+  100% { background-position: 1000px 0; }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes gradient-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 30px -5px hsl(45 100% 50% / 0.4), 0 0 60px -15px hsl(35 90% 50% / 0.3); }
+  50% { box-shadow: 0 0 50px -5px hsl(45 100% 50% / 0.7), 0 0 90px -15px hsl(35 90% 50% / 0.5); }
+}
+@keyframes ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.glass-dark {
+  background: linear-gradient(135deg, hsl(220 30% 8% / 0.85), hsl(220 25% 12% / 0.75));
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid hsl(45 100% 50% / 0.15);
+}
+.glass-gold {
+  background: linear-gradient(135deg, hsl(45 100% 50% / 0.12), hsl(35 90% 45% / 0.05));
+  backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid hsl(45 100% 50% / 0.25);
+}
+.gradient-gold-pan {
+  background: linear-gradient(120deg, #f5c542 0%, #fff3a3 25%, #f5a623 50%, #fff3a3 75%, #f5c542 100%);
+  background-size: 300% 300%;
+  animation: gradient-pan 6s ease infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.shimmer-line {
+  background: linear-gradient(90deg, transparent, hsl(45 100% 70% / 0.3), transparent);
+  background-size: 1000px 100%;
+  animation: shimmer 3s infinite linear;
+}
+.float-anim { animation: float-y 5s ease-in-out infinite; }
+.glow-anim { animation: glow-pulse 3s ease-in-out infinite; }
+.ticker-track { animation: ticker 40s linear infinite; }
+.tilt-3d { transition: transform 0.5s cubic-bezier(.2,.8,.2,1); transform-style: preserve-3d; }
+.tilt-3d:hover { transform: perspective(1000px) rotateX(4deg) rotateY(-6deg) translateZ(10px); }
+
 /* Smooth scroll behavior */
 html {
   scroll-behavior: smooth;
