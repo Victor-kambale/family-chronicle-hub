@@ -3,6 +3,7 @@ import { Users, Calendar, BookOpen, Video, TrendingUp, ArrowUpRight, Shield } fr
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import CreatorWallet from "@/components/CreatorWallet";
 
 const stats = [
   { label: "Family Members", value: "24", change: "+3 this month", icon: Users },
@@ -45,29 +46,34 @@ const DashboardPage = () => {
         )}
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.08 }}
-            className="p-5 rounded-xl bg-card border border-border hover:shadow-elevated transition-shadow"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-lg gradient-warm flex items-center justify-center">
-                <stat.icon className="h-5 w-5 text-primary-foreground" />
+      {/* Wallet + Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-1">
+          <CreatorWallet />
+        </div>
+        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {stats.map((stat, i) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.08 }}
+              className="p-5 rounded-xl bg-card border border-border hover:shadow-elevated transition-shadow tilt-3d"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 rounded-lg gradient-warm flex items-center justify-center">
+                  <stat.icon className="h-5 w-5 text-primary-foreground" />
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-primary" />
               </div>
-              <ArrowUpRight className="h-4 w-4 text-primary" />
-            </div>
-            <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-            <p className="text-sm text-muted-foreground">{stat.label}</p>
-            <p className="text-xs text-primary mt-1 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3" /> {stat.change}
-            </p>
-          </motion.div>
-        ))}
+              <p className="text-2xl font-bold text-foreground">{stat.value}</p>
+              <p className="text-sm text-muted-foreground">{stat.label}</p>
+              <p className="text-xs text-primary mt-1 flex items-center gap-1">
+                <TrendingUp className="h-3 w-3" /> {stat.change}
+              </p>
+            </motion.div>
+          ))}
+        </div>
       </div>
 
       {/* Recent Activity */}
