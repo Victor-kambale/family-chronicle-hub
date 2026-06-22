@@ -86,6 +86,81 @@ export type Database = {
         }
         Relationships: []
       }
+      creator_earnings: {
+        Row: {
+          created_at: string
+          creator_id: string
+          currency: string
+          id: string
+          pending_balance: number
+          total_earned: number
+          total_paid_out: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          creator_id: string
+          currency?: string
+          id?: string
+          pending_balance?: number
+          total_earned?: number
+          total_paid_out?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          currency?: string
+          id?: string
+          pending_balance?: number
+          total_earned?: number
+          total_paid_out?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      creator_videos: {
+        Row: {
+          created_at: string
+          creator_id: string
+          description: string | null
+          duration_seconds: number | null
+          id: string
+          is_published: boolean
+          storage_path: string
+          thumbnail_path: string | null
+          title: string
+          updated_at: string
+          view_count: number
+        }
+        Insert: {
+          created_at?: string
+          creator_id: string
+          description?: string | null
+          duration_seconds?: number | null
+          id?: string
+          is_published?: boolean
+          storage_path: string
+          thumbnail_path?: string | null
+          title: string
+          updated_at?: string
+          view_count?: number
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          description?: string | null
+          duration_seconds?: number | null
+          id?: string
+          is_published?: boolean
+          storage_path?: string
+          thumbnail_path?: string | null
+          title?: string
+          updated_at?: string
+          view_count?: number
+        }
+        Relationships: []
+      }
       events: {
         Row: {
           category: string | null
@@ -128,6 +203,33 @@ export type Database = {
           status?: string | null
           title?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      monetization_config: {
+        Row: {
+          base_rate_per_view: number
+          created_at: string
+          currency: string
+          id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          base_rate_per_view?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          base_rate_per_view?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -268,6 +370,41 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      video_views: {
+        Row: {
+          country: string | null
+          created_at: string
+          earnings_credited: number
+          id: string
+          video_id: string
+          viewer_id: string | null
+        }
+        Insert: {
+          country?: string | null
+          created_at?: string
+          earnings_credited?: number
+          id?: string
+          video_id: string
+          viewer_id?: string | null
+        }
+        Update: {
+          country?: string | null
+          created_at?: string
+          earnings_credited?: number
+          id?: string
+          video_id?: string
+          viewer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_views_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "creator_videos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       withdrawal_requests: {
         Row: {
