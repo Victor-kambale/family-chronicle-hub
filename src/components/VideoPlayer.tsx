@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Play, Pause, Volume2, VolumeX, Eye, Maximize2 } from "lucide-react";
+import { Play, Pause, Volume2, VolumeX, Eye, Maximize2, Loader2, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 interface VideoPlayerProps {
@@ -27,22 +27,26 @@ const VideoPlayer = ({
   const [views, setViews] = useState(initialViews);
   const [progress, setProgress] = useState(0);
   const [counted, setCounted] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [errored, setErrored] = useState(false);
+  const [showOverlay, setShowOverlay] = useState(true);
 
-  // Auto-play loop on intersection
+  // Try autoplay when in viewport — silently fall back to overlay if blocked
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !autoLoop) return;
     const obs = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && autoLoop) {
-          el.play().catch(() => {});
-          setPlaying(true);
+        if (entry.isIntersecting) {
+          el.play()
+            .then(() => { setPlaying(true); setShowOverlay(false); })
+            .catch(() => { setPlaying(false); setShowOverlay(true); });
         } else {
           el.pause();
           setPlaying(false);
         }
       },
-      { threshold: 0.5 }
+      { threshold: 0.4 }
     );
     obs.observe(el);
     return () => obs.disconnect();
@@ -55,19 +59,28 @@ const VideoPlayer = ({
     if (!counted && el.currentTime > 2) {
       setCounted(true);
       setViews((v) => v + 1);
-      const { data: { user } } = await supabase.auth.getUser();
-      await (supabase as any).from("video_views").insert({
-        video_id: videoId,
-        viewer_id: user?.id ?? null,
-      });
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        // Only log views for real (UUID) video ids
+        if (/^[0-9a-f-]{36}$/i.test(videoId)) {
+          await (supabase as any).from("video_views").insert({
+            video_id: videoId,
+            viewer_id: user?.id ?? null,
+          });
+        }
+      } catch { /* swallow */ }
     }
   };
 
   const toggle = () => {
     const el = ref.current;
     if (!el) return;
-    if (el.paused) { el.play(); setPlaying(true); }
-    else { el.pause(); setPlaying(false); }
+    if (el.paused) {
+      el.play().then(() => { setPlaying(true); setShowOverlay(false); }).catch(() => setErrored(true));
+    } else {
+      el.pause();
+      setPlaying(false);
+    }
   };
 
   return (
@@ -80,11 +93,38 @@ const VideoPlayer = ({
         muted={muted}
         loop={autoLoop}
         playsInline
+        preload="metadata"
+        crossOrigin="anonymous"
         onTimeUpdate={handleTime}
+        onLoadedData={() => setLoading(false)}
+        onCanPlay={() => setLoading(false)}
+        onError={() => { setErrored(true); setLoading(false); }}
         onClick={toggle}
-        className="w-full aspect-video object-cover cursor-pointer"
+        className="w-full aspect-video object-cover cursor-pointer bg-black"
       />
-      {/* Overlay info */}
+
+      {/* Big tap-to-play overlay (autoplay often blocked on mobile/Safari) */}
+      {showOverlay && !errored && (
+        <button
+          onClick={toggle}
+          aria-label="Play video"
+          className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/60 via-black/20 to-black/40 transition-opacity hover:from-black/70"
+        >
+          <span className="h-16 w-16 rounded-full bg-amber-400/90 text-black flex items-center justify-center shadow-2xl shadow-amber-500/40 hover:scale-110 transition-transform glow-pulse">
+            {loading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Play className="h-8 w-8 ml-1" fill="currentColor" />}
+          </span>
+        </button>
+      )}
+
+      {/* Error state */}
+      {errored && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/80 text-amber-200 text-xs text-center p-4">
+          <AlertTriangle className="h-6 w-6" />
+          <span>Video unavailable — please retry.</span>
+        </div>
+      )}
+
+      {/* Views badge */}
       <div className="absolute top-3 right-3 flex items-center gap-2 px-3 py-1.5 rounded-full glass-gold backdrop-blur-md">
         <Eye className="h-3.5 w-3.5 text-amber-300" />
         <span className="text-xs font-bold text-amber-100 tabular-nums">{views.toLocaleString()}</span>
@@ -104,25 +144,17 @@ const VideoPlayer = ({
             {creator && <p className="text-xs text-amber-200/80 truncate">@{creator}</p>}
           </div>
           <div className="flex items-center gap-1.5">
-            <button
-              onClick={toggle}
-              aria-label={playing ? "Pause" : "Play"}
-              className="p-2 rounded-full bg-white/10 hover:bg-amber-400/30 backdrop-blur-md transition-colors"
-            >
+            <button onClick={toggle} aria-label={playing ? "Pause" : "Play"}
+              className="p-2 rounded-full bg-white/10 hover:bg-amber-400/30 backdrop-blur-md transition-colors">
               {playing ? <Pause className="h-4 w-4 text-white" /> : <Play className="h-4 w-4 text-white" />}
             </button>
-            <button
-              onClick={() => setMuted((m) => !m)}
+            <button onClick={() => { setMuted((m) => !m); if (ref.current) ref.current.muted = !ref.current.muted; }}
               aria-label={muted ? "Unmute" : "Mute"}
-              className="p-2 rounded-full bg-white/10 hover:bg-amber-400/30 backdrop-blur-md transition-colors"
-            >
+              className="p-2 rounded-full bg-white/10 hover:bg-amber-400/30 backdrop-blur-md transition-colors">
               {muted ? <VolumeX className="h-4 w-4 text-white" /> : <Volume2 className="h-4 w-4 text-white" />}
             </button>
-            <button
-              onClick={() => ref.current?.requestFullscreen()}
-              aria-label="Fullscreen"
-              className="p-2 rounded-full bg-white/10 hover:bg-amber-400/30 backdrop-blur-md transition-colors"
-            >
+            <button onClick={() => ref.current?.requestFullscreen()} aria-label="Fullscreen"
+              className="p-2 rounded-full bg-white/10 hover:bg-amber-400/30 backdrop-blur-md transition-colors">
               <Maximize2 className="h-4 w-4 text-white" />
             </button>
           </div>

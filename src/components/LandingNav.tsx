@@ -2,9 +2,13 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Heart, Menu, X } from "lucide-react";
 import { useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 
 const LandingNav = () => {
   const [open, setOpen] = useState(false);
+  const { user, isAdmin } = useAuth();
+  const ctaHref = user ? (isAdmin ? "/admin" : "/dashboard") : "/auth";
+  const ctaLabel = user ? "Open dashboard" : "Get Started";
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
@@ -18,15 +22,17 @@ const LandingNav = () => {
           <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Features</a>
           <a href="#stories" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Stories</a>
           <a href="#pricing" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Pricing</a>
-          <Link to="/dashboard">
-            <Button variant="outline" size="sm">Sign In</Button>
-          </Link>
-          <Link to="/dashboard">
-            <Button size="sm">Get Started</Button>
+          {!user && (
+            <Link to="/auth">
+              <Button variant="outline" size="sm">Sign In</Button>
+            </Link>
+          )}
+          <Link to={ctaHref}>
+            <Button size="sm">{ctaLabel}</Button>
           </Link>
         </div>
 
-        <button className="md:hidden text-foreground" onClick={() => setOpen(!open)}>
+        <button className="md:hidden text-foreground" onClick={() => setOpen(!open)} aria-label="Toggle menu">
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
       </div>
@@ -36,7 +42,8 @@ const LandingNav = () => {
           <a href="#features" className="block text-sm text-muted-foreground">Features</a>
           <a href="#stories" className="block text-sm text-muted-foreground">Stories</a>
           <a href="#pricing" className="block text-sm text-muted-foreground">Pricing</a>
-          <Link to="/dashboard"><Button className="w-full" size="sm">Get Started</Button></Link>
+          {!user && <Link to="/auth"><Button variant="outline" className="w-full" size="sm">Sign In</Button></Link>}
+          <Link to={ctaHref}><Button className="w-full" size="sm">{ctaLabel}</Button></Link>
         </div>
       )}
     </nav>

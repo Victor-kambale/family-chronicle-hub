@@ -1,12 +1,13 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Loader2, Shield, RefreshCw, AlertTriangle } from "lucide-react";
+import { Heart, Loader2, Shield, RefreshCw, AlertTriangle, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/hooks/useAuth";
 
 const ADMIN_EMAILS = ["kambaleushi@gmail.com", "softwaredevelopper01@gmail.com"];
 
@@ -81,6 +82,14 @@ const AuthPage = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user, isAdmin, loading: authLoading } = useAuth();
+
+  // If already signed in, bounce to the right home — but do NOT force it; let user use back arrow
+  useEffect(() => {
+    if (!authLoading && user) {
+      navigate(isAdmin ? "/admin" : "/dashboard", { replace: true });
+    }
+  }, [authLoading, user, isAdmin, navigate]);
 
   const isAdminEmail = ADMIN_EMAILS.includes(email.trim().toLowerCase());
 
@@ -122,7 +131,17 @@ const AuthPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-screen flex items-center justify-center bg-background px-4 relative">
+      {/* Back arrow */}
+      <Link
+        to="/"
+        aria-label="Back to home"
+        className="absolute top-5 left-5 inline-flex items-center gap-2 px-3 py-2 rounded-full border border-border bg-card/80 backdrop-blur hover:bg-accent hover:text-accent-foreground transition-colors text-sm"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        <span className="hidden sm:inline">Back</span>
+      </Link>
+
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-4">
@@ -136,6 +155,8 @@ const AuthPage = () => {
             {isLogin ? "Sign in to access your family dashboard" : "Join your family community today"}
           </p>
         </div>
+
+
 
         <form onSubmit={handleSubmit} className="space-y-4 bg-card border border-border rounded-xl p-6">
           {!isLogin && (
