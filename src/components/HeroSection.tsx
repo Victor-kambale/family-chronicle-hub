@@ -49,7 +49,7 @@ const HeroSection = () => {
             transition={{ duration: 0.6, delay: 0.3 }}
             className="flex flex-col sm:flex-row gap-4"
           >
-            <Link to="/dashboard">
+            <Link to="/auth">
               <Button size="lg" className="text-base px-8 shadow-warm">
                 Start Your Story
               </Button>

@@ -70,8 +70,20 @@ const VideoVaultPage = () => {
 
   useEffect(() => { load(); }, []);
 
-  const publicUrl = (path: string) =>
-    (supabase as any).storage.from("creator-videos").getPublicUrl(path).data.publicUrl as string;
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    (async () => {
+      const next: Record<string, string> = {};
+      for (const v of videos) {
+        const { data } = await (supabase as any).storage
+          .from("creator-videos")
+          .createSignedUrl(v.storage_path, 60 * 60);
+        if (data?.signedUrl) next[v.id] = data.signedUrl;
+      }
+      setSignedUrls(next);
+    })();
+  }, [videos]);
 
   const onUpload = async (file: File) => {
     if (!user) { toast.error("Please sign in"); return; }
@@ -197,7 +209,7 @@ const VideoVaultPage = () => {
               >
                 <VideoPlayer
                   videoId={v.id}
-                  src={publicUrl(v.storage_path)}
+                  src={signedUrls[v.id] ?? ""}
                   title={v.title}
                   initialViews={v.view_count}
                 />
