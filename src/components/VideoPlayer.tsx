@@ -94,10 +94,9 @@ const VideoPlayer = ({
         loop={autoLoop}
         playsInline
         preload="metadata"
-        crossOrigin="anonymous"
         onTimeUpdate={handleTime}
-        onLoadedData={() => setLoading(false)}
-        onCanPlay={() => setLoading(false)}
+        onLoadedData={() => { setLoading(false); setErrored(false); }}
+        onCanPlay={() => { setLoading(false); setErrored(false); }}
         onError={() => { setErrored(true); setLoading(false); }}
         onClick={toggle}
         className="w-full aspect-video object-cover cursor-pointer bg-black"
