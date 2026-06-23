@@ -1,14 +1,21 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, Menu, X } from "lucide-react";
+import { Heart, Menu, X, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 
 const LandingNav = () => {
   const [open, setOpen] = useState(false);
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, loading, signOut } = useAuth();
+  const navigate = useNavigate();
+
   const ctaHref = user ? (isAdmin ? "/admin" : "/dashboard") : "/auth";
   const ctaLabel = user ? "Open dashboard" : "Get Started";
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/", { replace: true });
+  };
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
@@ -22,14 +29,25 @@ const LandingNav = () => {
           <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Features</a>
           <a href="#stories" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Stories</a>
           <a href="#pricing" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Pricing</a>
-          {!user && (
-            <Link to="/auth">
-              <Button variant="outline" size="sm">Sign In</Button>
-            </Link>
+
+          {/* Hide CTAs while session is resolving to prevent flash of wrong state */}
+          {!loading && (
+            <>
+              {!user && (
+                <Link to="/auth">
+                  <Button variant="outline" size="sm">Sign In</Button>
+                </Link>
+              )}
+              {user && (
+                <Button variant="ghost" size="sm" onClick={handleSignOut} aria-label="Sign out">
+                  <LogOut className="h-4 w-4 mr-1" /> Sign out
+                </Button>
+              )}
+              <Link to={ctaHref}>
+                <Button size="sm">{ctaLabel}</Button>
+              </Link>
+            </>
           )}
-          <Link to={ctaHref}>
-            <Button size="sm">{ctaLabel}</Button>
-          </Link>
         </div>
 
         <button className="md:hidden text-foreground" onClick={() => setOpen(!open)} aria-label="Toggle menu">
@@ -42,8 +60,13 @@ const LandingNav = () => {
           <a href="#features" className="block text-sm text-muted-foreground">Features</a>
           <a href="#stories" className="block text-sm text-muted-foreground">Stories</a>
           <a href="#pricing" className="block text-sm text-muted-foreground">Pricing</a>
-          {!user && <Link to="/auth"><Button variant="outline" className="w-full" size="sm">Sign In</Button></Link>}
-          <Link to={ctaHref}><Button className="w-full" size="sm">{ctaLabel}</Button></Link>
+          {!loading && !user && <Link to="/auth"><Button variant="outline" className="w-full" size="sm">Sign In</Button></Link>}
+          {!loading && user && (
+            <Button variant="ghost" className="w-full" size="sm" onClick={handleSignOut}>
+              <LogOut className="h-4 w-4 mr-1" /> Sign out
+            </Button>
+          )}
+          {!loading && <Link to={ctaHref}><Button className="w-full" size="sm">{ctaLabel}</Button></Link>}
         </div>
       )}
     </nav>
