@@ -2,7 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, CreditCard, BarChart3,
   Shield, FileText, ChevronLeft, Menu, LogOut, AlertTriangle,
-  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet, RotateCcw, Keyboard, ScrollText
+  Bell, Search, DollarSign, Globe, Sun, Moon, Wallet, RotateCcw, Keyboard, ScrollText, Video
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
