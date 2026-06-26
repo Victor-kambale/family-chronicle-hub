@@ -26,6 +26,7 @@ const adminNavItems = [
   { to: "/admin/analytics", icon: BarChart3, label: "Analytics" },
   { to: "/admin/refunds", icon: RotateCcw, label: "Refund Log" },
   { to: "/admin/audit-log", icon: ScrollText, label: "Audit Log" },
+  { to: "/admin/videos", icon: Video, label: "Videos" },
 ];
 
 const AdminLayoutInner = () => {
