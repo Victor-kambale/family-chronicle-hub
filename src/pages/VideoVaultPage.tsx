@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, Video as VideoIcon, Sparkles, Flame, Globe2 } from "lucide-react";
+import { Video as VideoIcon, Sparkles, Flame, Globe2, UserCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import VideoPlayer from "@/components/VideoPlayer";
-import { toast } from "sonner";
+import CreatorUploadDialog from "@/components/CreatorUploadDialog";
+import { Badge } from "@/components/ui/badge";
 
 interface VideoRow {
   id: string;
