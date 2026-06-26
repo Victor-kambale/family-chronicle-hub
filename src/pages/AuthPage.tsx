@@ -112,18 +112,22 @@ const AuthPage = () => {
         navigate(isAdmin ? "/admin-verify" : "/dashboard");
       }
     } else {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: { full_name: fullName },
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: `${window.location.origin}/dashboard`,
         },
       });
       if (error) {
         toast({ title: "Signup failed", description: error.message, variant: "destructive" });
+      } else if (data.session) {
+        // Auto-confirm is enabled — session is live, route to user dashboard
+        toast({ title: "Welcome!", description: "Your account is ready." });
+        navigate("/dashboard", { replace: true });
       } else {
-        toast({ title: "Account created!", description: "You can now sign in." });
+        toast({ title: "Check your email", description: "Confirm your address to finish signing up." });
         setIsLogin(true);
       }
     }
