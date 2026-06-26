@@ -9,7 +9,7 @@ const LandingNav = () => {
   const { user, isAdmin, loading, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const ctaHref = user ? (isAdmin ? "/admin" : "/dashboard") : "/auth";
+  const ctaHref = user ? "/dashboard" : "/auth";
   const ctaLabel = user ? "Open dashboard" : "Get Started";
 
   const handleSignOut = async () => {
