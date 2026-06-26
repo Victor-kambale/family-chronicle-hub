@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Wallet, TrendingUp, Sparkles, ArrowUpRight } from "lucide-react";
+import { Wallet, TrendingUp, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import PayoutRequestDialog from "@/components/PayoutRequestDialog";
 
 interface EarningsRow {
   total_earned: number;
