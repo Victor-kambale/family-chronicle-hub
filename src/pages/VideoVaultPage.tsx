@@ -56,8 +56,8 @@ const SAMPLE_VIDEOS = [
 const VideoVaultPage = () => {
   const { user } = useAuth();
   const [videos, setVideos] = useState<VideoRow[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [myVideos, setMyVideos] = useState<VideoRow[]>([]);
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   const load = async () => {
     const { data } = await (supabase as any)
@@ -67,16 +67,28 @@ const VideoVaultPage = () => {
       .order("created_at", { ascending: false })
       .limit(48);
     setVideos((data as VideoRow[]) ?? []);
+
+    if (user) {
+      const { data: mine } = await (supabase as any)
+        .from("creator_videos")
+        .select("*")
+        .eq("creator_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(24);
+      setMyVideos((mine as VideoRow[]) ?? []);
+    } else {
+      setMyVideos([]);
+    }
   };
 
-  useEffect(() => { load(); }, []);
-
-  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
 
   useEffect(() => {
     (async () => {
+      const all = [...videos, ...myVideos];
       const next: Record<string, string> = {};
-      for (const v of videos) {
+      for (const v of all) {
+        if (next[v.id]) continue;
         const { data } = await (supabase as any).storage
           .from("creator-videos")
           .createSignedUrl(v.storage_path, 60 * 60);
@@ -84,31 +96,7 @@ const VideoVaultPage = () => {
       }
       setSignedUrls(next);
     })();
-  }, [videos]);
-
-  const onUpload = async (file: File) => {
-    if (!user) { toast.error("Please sign in"); return; }
-    setUploading(true);
-    try {
-      const ext = file.name.split(".").pop();
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      const up = await (supabase as any).storage.from("creator-videos").upload(path, file);
-      if (up.error) throw up.error;
-      const ins = await (supabase as any).from("creator_videos").insert({
-        creator_id: user.id,
-        title: file.name.replace(/\.[^.]+$/, ""),
-        storage_path: path,
-      });
-      if (ins.error) throw ins.error;
-      toast.success("Video uploaded — earning live!");
-      await load();
-    } catch (e: any) {
-      toast.error(e.message || "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
+  }, [videos, myVideos]);
 
   return (
     <div className="space-y-8">
@@ -130,24 +118,13 @@ const VideoVaultPage = () => {
             Upload heritage videos, family moments, and cinematic memories. Every play credits your wallet instantly.
           </p>
           <div className="mt-6 flex items-center gap-3">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="video/*"
-              className="hidden"
-              onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])}
-            />
-            <button
-              onClick={() => fileRef.current?.click()}
-              disabled={uploading}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-black font-bold flex items-center gap-2 disabled:opacity-60 hover:scale-[1.02] transition-transform"
-            >
-              <Upload className="h-4 w-4" /> {uploading ? "Uploading..." : "Upload video"}
-            </button>
+            <CreatorUploadDialog onUploaded={load} />
             <div className="hidden md:flex items-center gap-1.5 text-xs text-amber-200/60">
               <Globe2 className="h-3.5 w-3.5" /> Global CDN delivery
             </div>
           </div>
+        </div>
+
         </div>
 
         {/* ticker */}
