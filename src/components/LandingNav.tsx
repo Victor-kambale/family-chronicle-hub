@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, Menu, X, LogOut } from "lucide-react";
+import { Heart, Menu, X, LogOut, Shield } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -9,7 +9,7 @@ const LandingNav = () => {
   const { user, isAdmin, loading, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const ctaHref = user ? (isAdmin ? "/admin" : "/dashboard") : "/auth";
+  const ctaHref = user ? "/dashboard" : "/auth";
   const ctaLabel = user ? "Open dashboard" : "Get Started";
 
   const handleSignOut = async () => {
@@ -46,6 +46,13 @@ const LandingNav = () => {
               <Link to={ctaHref}>
                 <Button size="sm">{ctaLabel}</Button>
               </Link>
+              {user && isAdmin && (
+                <Link to="/admin">
+                  <Button size="sm" variant="secondary" aria-label="Admin panel">
+                    <Shield className="h-4 w-4 mr-1" /> Admin
+                  </Button>
+                </Link>
+              )}
             </>
           )}
         </div>
@@ -67,6 +74,9 @@ const LandingNav = () => {
             </Button>
           )}
           {!loading && <Link to={ctaHref}><Button className="w-full" size="sm">{ctaLabel}</Button></Link>}
+          {!loading && user && isAdmin && (
+            <Link to="/admin"><Button variant="secondary" className="w-full" size="sm"><Shield className="h-4 w-4 mr-1" /> Admin</Button></Link>
+          )}
         </div>
       )}
     </nav>
