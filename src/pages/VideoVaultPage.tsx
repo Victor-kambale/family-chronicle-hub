@@ -170,6 +170,36 @@ const VideoVaultPage = () => {
         </div>
       </div>
 
+      {/* My uploads */}
+      {user && myVideos.length > 0 && (
+        <div>
+          <div className="flex items-end justify-between mb-4">
+            <h2 className="font-display text-2xl font-bold text-foreground flex items-center gap-2">
+              <UserCircle2 className="h-5 w-5 text-amber-500" /> My uploads
+            </h2>
+            <span className="text-xs text-muted-foreground">{myVideos.length} video{myVideos.length === 1 ? "" : "s"}</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {myVideos.map((v) => (
+              <div key={v.id} className="space-y-2">
+                <VideoPlayer
+                  videoId={v.id}
+                  src={signedUrls[v.id] ?? ""}
+                  title={v.title}
+                  initialViews={v.view_count}
+                />
+                <div className="flex items-center justify-between px-1">
+                  <Badge variant={v.is_published ? "default" : "secondary"} className="text-[10px]">
+                    {v.is_published ? "Live" : "Hidden"}
+                  </Badge>
+                  <span className="text-[11px] text-muted-foreground font-mono">{v.view_count.toLocaleString()} views</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Creator uploads */}
       {videos.length > 0 && (
         <div>
