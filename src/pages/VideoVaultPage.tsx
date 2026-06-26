@@ -16,6 +16,7 @@ interface VideoRow {
   view_count: number;
   creator_id: string;
   created_at: string;
+  is_published?: boolean;
 }
 
 const SAMPLE_VIDEOS = [
