@@ -125,7 +125,6 @@ const VideoVaultPage = () => {
           </div>
         </div>
 
-        </div>
 
         {/* ticker */}
         <div className="relative mt-10 overflow-hidden">
