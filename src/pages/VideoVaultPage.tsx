@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Upload, Video as VideoIcon, Sparkles, Flame, Globe2 } from "lucide-react";
+import { Video as VideoIcon, Sparkles, Flame, Globe2, UserCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import VideoPlayer from "@/components/VideoPlayer";
-import { toast } from "sonner";
+import CreatorUploadDialog from "@/components/CreatorUploadDialog";
+import { Badge } from "@/components/ui/badge";
 
 interface VideoRow {
   id: string;
@@ -15,6 +16,7 @@ interface VideoRow {
   view_count: number;
   creator_id: string;
   created_at: string;
+  is_published?: boolean;
 }
 
 const SAMPLE_VIDEOS = [
@@ -55,8 +57,8 @@ const SAMPLE_VIDEOS = [
 const VideoVaultPage = () => {
   const { user } = useAuth();
   const [videos, setVideos] = useState<VideoRow[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [myVideos, setMyVideos] = useState<VideoRow[]>([]);
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
 
   const load = async () => {
     const { data } = await (supabase as any)
@@ -66,16 +68,28 @@ const VideoVaultPage = () => {
       .order("created_at", { ascending: false })
       .limit(48);
     setVideos((data as VideoRow[]) ?? []);
+
+    if (user) {
+      const { data: mine } = await (supabase as any)
+        .from("creator_videos")
+        .select("*")
+        .eq("creator_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(24);
+      setMyVideos((mine as VideoRow[]) ?? []);
+    } else {
+      setMyVideos([]);
+    }
   };
 
-  useEffect(() => { load(); }, []);
-
-  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
 
   useEffect(() => {
     (async () => {
+      const all = [...videos, ...myVideos];
       const next: Record<string, string> = {};
-      for (const v of videos) {
+      for (const v of all) {
+        if (next[v.id]) continue;
         const { data } = await (supabase as any).storage
           .from("creator-videos")
           .createSignedUrl(v.storage_path, 60 * 60);
@@ -83,31 +97,7 @@ const VideoVaultPage = () => {
       }
       setSignedUrls(next);
     })();
-  }, [videos]);
-
-  const onUpload = async (file: File) => {
-    if (!user) { toast.error("Please sign in"); return; }
-    setUploading(true);
-    try {
-      const ext = file.name.split(".").pop();
-      const path = `${user.id}/${Date.now()}.${ext}`;
-      const up = await (supabase as any).storage.from("creator-videos").upload(path, file);
-      if (up.error) throw up.error;
-      const ins = await (supabase as any).from("creator_videos").insert({
-        creator_id: user.id,
-        title: file.name.replace(/\.[^.]+$/, ""),
-        storage_path: path,
-      });
-      if (ins.error) throw ins.error;
-      toast.success("Video uploaded — earning live!");
-      await load();
-    } catch (e: any) {
-      toast.error(e.message || "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
-  };
+  }, [videos, myVideos]);
 
   return (
     <div className="space-y-8">
@@ -129,25 +119,13 @@ const VideoVaultPage = () => {
             Upload heritage videos, family moments, and cinematic memories. Every play credits your wallet instantly.
           </p>
           <div className="mt-6 flex items-center gap-3">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="video/*"
-              className="hidden"
-              onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])}
-            />
-            <button
-              onClick={() => fileRef.current?.click()}
-              disabled={uploading}
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-black font-bold flex items-center gap-2 disabled:opacity-60 hover:scale-[1.02] transition-transform"
-            >
-              <Upload className="h-4 w-4" /> {uploading ? "Uploading..." : "Upload video"}
-            </button>
+            <CreatorUploadDialog onUploaded={load} />
             <div className="hidden md:flex items-center gap-1.5 text-xs text-amber-200/60">
               <Globe2 className="h-3.5 w-3.5" /> Global CDN delivery
             </div>
           </div>
         </div>
+
 
         {/* ticker */}
         <div className="relative mt-10 overflow-hidden">
@@ -192,6 +170,36 @@ const VideoVaultPage = () => {
           ))}
         </div>
       </div>
+
+      {/* My uploads */}
+      {user && myVideos.length > 0 && (
+        <div>
+          <div className="flex items-end justify-between mb-4">
+            <h2 className="font-display text-2xl font-bold text-foreground flex items-center gap-2">
+              <UserCircle2 className="h-5 w-5 text-amber-500" /> My uploads
+            </h2>
+            <span className="text-xs text-muted-foreground">{myVideos.length} video{myVideos.length === 1 ? "" : "s"}</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {myVideos.map((v) => (
+              <div key={v.id} className="space-y-2">
+                <VideoPlayer
+                  videoId={v.id}
+                  src={signedUrls[v.id] ?? ""}
+                  title={v.title}
+                  initialViews={v.view_count}
+                />
+                <div className="flex items-center justify-between px-1">
+                  <Badge variant={v.is_published ? "default" : "secondary"} className="text-[10px]">
+                    {v.is_published ? "Live" : "Hidden"}
+                  </Badge>
+                  <span className="text-[11px] text-muted-foreground font-mono">{v.view_count.toLocaleString()} views</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Creator uploads */}
       {videos.length > 0 && (

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Wallet, TrendingUp, Sparkles, ArrowUpRight } from "lucide-react";
+import { Wallet, TrendingUp, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import PayoutRequestDialog from "@/components/PayoutRequestDialog";
 
 interface EarningsRow {
   total_earned: number;
@@ -93,9 +94,10 @@ const CreatorWallet = () => {
         </div>
       </div>
 
-      <button className="relative mt-5 w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-black font-bold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity">
-        Request payout <ArrowUpRight className="h-4 w-4" />
-      </button>
+      <PayoutRequestDialog
+        pendingBalance={Number(earnings?.pending_balance ?? 0)}
+        currency={earnings?.currency || "USD"}
+      />
     </motion.div>
   );
 };
