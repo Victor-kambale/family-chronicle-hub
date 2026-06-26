@@ -74,6 +74,9 @@ const LandingNav = () => {
             </Button>
           )}
           {!loading && <Link to={ctaHref}><Button className="w-full" size="sm">{ctaLabel}</Button></Link>}
+          {!loading && user && isAdmin && (
+            <Link to="/admin"><Button variant="secondary" className="w-full" size="sm"><Shield className="h-4 w-4 mr-1" /> Admin</Button></Link>
+          )}
         </div>
       )}
     </nav>
