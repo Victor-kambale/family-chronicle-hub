@@ -46,6 +46,13 @@ const LandingNav = () => {
               <Link to={ctaHref}>
                 <Button size="sm">{ctaLabel}</Button>
               </Link>
+              {user && isAdmin && (
+                <Link to="/admin">
+                  <Button size="sm" variant="secondary" aria-label="Admin panel">
+                    <Shield className="h-4 w-4 mr-1" /> Admin
+                  </Button>
+                </Link>
+              )}
             </>
           )}
         </div>
