@@ -65,6 +65,7 @@ const App = () => (
               <Route path="analytics" element={<AdminAnalytics />} />
               <Route path="refunds" element={<AdminRefundLog />} />
               <Route path="audit-log" element={<AdminAuditLog />} />
+              <Route path="videos" element={<AdminVideos />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
