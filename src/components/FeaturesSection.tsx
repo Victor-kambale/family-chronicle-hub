@@ -31,8 +31,10 @@ const item = {
 
 const FeaturesSection = () => {
   return (
-    <section id="features" className="py-24 bg-background">
-      <div className="container mx-auto px-4">
+    <section id="features" className="relative py-24 overflow-hidden bg-aurora-warm">
+      <div className="absolute inset-0 bg-grid-soft opacity-30 pointer-events-none" />
+      <div className="container relative z-10 mx-auto px-4">
+
         <div className="text-center mb-16">
           <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-3">Everything You Need</p>
           <h2 className="font-display text-4xl md:text-5xl font-bold text-foreground mb-4">
@@ -54,7 +56,8 @@ const FeaturesSection = () => {
             <motion.div
               key={f.title}
               variants={item}
-              className="group relative p-6 rounded-xl bg-card border border-border hover:shadow-elevated transition-all duration-300"
+              className="group relative p-6 rounded-xl bg-card/70 backdrop-blur-xl border border-border/60 hover:border-primary/40 hover:shadow-elevated hover:-translate-y-1 transition-all duration-300 tilt-3d"
+
             >
               <div className="w-12 h-12 rounded-lg gradient-warm flex items-center justify-center mb-4">
                 <f.icon className="h-6 w-6 text-primary-foreground" />

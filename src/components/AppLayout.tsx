@@ -103,9 +103,13 @@ const AppLayout = () => {
           </button>
           <div className="flex-1" />
         </header>
-        <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-24 md:pb-6">
-          <Outlet />
+        <main className="relative flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-24 md:pb-6 bg-aurora-warm">
+          <div className="absolute inset-0 bg-grid-soft opacity-25 pointer-events-none" />
+          <div className="relative z-10">
+            <Outlet />
+          </div>
         </main>
+
       </div>
       <MobileBottomNav />
     </div>
