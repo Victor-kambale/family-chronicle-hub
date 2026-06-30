@@ -5,6 +5,8 @@ import {
   Heart, ChevronLeft, Menu
 } from "lucide-react";
 import { useState } from "react";
+import MobileBottomNav from "./MobileBottomNav";
+import { useAuth } from "@/hooks/useAuth";
 
 const navItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -22,6 +24,9 @@ const navItems = [
 const AppLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user } = useAuth();
+  const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Member";
+  const initials = (displayName as string).slice(0, 2).toUpperCase();
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -75,12 +80,12 @@ const AppLayout = () => {
         <div className="p-4 border-t border-sidebar-border">
           <div className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}>
             <div className="w-8 h-8 rounded-full gradient-warm flex items-center justify-center text-xs font-bold text-primary-foreground">
-              JD
+              {initials}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="text-sm font-medium truncate">John Doe</p>
-                <p className="text-xs text-sidebar-foreground/50 truncate">john@family.app</p>
+                <p className="text-sm font-medium truncate">{displayName}</p>
+                <p className="text-xs text-sidebar-foreground/50 truncate">{user?.email}</p>
               </div>
             )}
           </div>
@@ -98,10 +103,11 @@ const AppLayout = () => {
           </button>
           <div className="flex-1" />
         </header>
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-24 md:pb-6">
           <Outlet />
         </main>
       </div>
+      <MobileBottomNav />
     </div>
   );
 };
