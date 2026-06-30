@@ -5,12 +5,14 @@ import heroImage from "@/assets/hero-family.jpg";
 
 const HeroSection = () => {
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden gradient-hero">
+    <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-aurora-warm bg-blobs">
       {/* Background image with overlay */}
-      <div className="absolute inset-0">
-        <img src={heroImage} alt="Family together" className="w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/70 to-background/40" />
+      <div className="absolute inset-0 z-0">
+        <img src={heroImage} alt="Family together" className="w-full h-full object-cover opacity-60 mix-blend-luminosity" />
+        <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/60 to-transparent" />
+        <div className="absolute inset-0 bg-grid-soft opacity-40" />
       </div>
+
 
       <div className="container relative z-10 mx-auto px-4 sm:px-6 pt-24 pb-16">
         <div className="max-w-2xl">
