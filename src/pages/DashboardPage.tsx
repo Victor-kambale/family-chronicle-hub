@@ -26,11 +26,11 @@ const DashboardPage = () => {
   const displayName = user?.user_metadata?.full_name?.split(" ")[0] || user?.email?.split("@")[0] || "User";
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-foreground">Welcome back, {displayName}</h1>
-          <p className="text-muted-foreground mt-1">Here's what's happening in your family today.</p>
+    <div className="space-y-6 md:space-y-8">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground truncate">Welcome back, {displayName}</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1">Here's what's happening in your family today.</p>
         </div>
         {isAdmin && (
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
