@@ -31,8 +31,10 @@ const item = {
 
 const FeaturesSection = () => {
   return (
-    <section id="features" className="py-24 bg-background">
-      <div className="container mx-auto px-4">
+    <section id="features" className="relative py-24 overflow-hidden bg-aurora-warm">
+      <div className="absolute inset-0 bg-grid-soft opacity-30 pointer-events-none" />
+      <div className="container relative z-10 mx-auto px-4">
+
         <div className="text-center mb-16">
           <p className="text-sm font-semibold uppercase tracking-widest text-primary mb-3">Everything You Need</p>
           <h2 className="font-display text-4xl md:text-5xl font-bold text-foreground mb-4">
