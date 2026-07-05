@@ -19,7 +19,7 @@ const VideoPlayer = ({
   title,
   creator,
   initialViews = 0,
-  autoLoop = true,
+  autoLoop = false,
 }: VideoPlayerProps) => {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
