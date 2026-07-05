@@ -378,6 +378,7 @@ export type Database = {
           earnings_credited: number
           id: string
           video_id: string
+          view_day: string | null
           viewer_id: string | null
         }
         Insert: {
@@ -386,6 +387,7 @@ export type Database = {
           earnings_credited?: number
           id?: string
           video_id: string
+          view_day?: string | null
           viewer_id?: string | null
         }
         Update: {
@@ -394,6 +396,7 @@ export type Database = {
           earnings_credited?: number
           id?: string
           video_id?: string
+          view_day?: string | null
           viewer_id?: string | null
         }
         Relationships: [
