@@ -55,7 +55,7 @@ const App = () => (
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="videos" element={<VideoVaultPage />} />
             </Route>
-            <Route path="/admin" element={<ProtectedRoute requireAdmin><AdminLayout /></ProtectedRoute>}>
+            <Route path="/admin" element={<ProtectedRoute requireAdmin><ErrorBoundary scope="Admin"><AdminLayout /></ErrorBoundary></ProtectedRoute>}>
               <Route index element={<AdminOverview />} />
               <Route path="users" element={<AdminUsers />} />
               <Route path="events" element={<AdminEvents />} />
