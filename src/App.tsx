@@ -48,7 +48,7 @@ const App = () => (
             <Route path="/checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
             <Route path="/receipt/:id" element={<ProtectedRoute><ReceiptPage /></ProtectedRoute>} />
             <Route path="/payment-success" element={<ProtectedRoute><PaymentSuccessPage /></ProtectedRoute>} />
-            <Route path="/dashboard" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+            <Route path="/dashboard" element={<ProtectedRoute><ErrorBoundary scope="Dashboard"><AppLayout /></ErrorBoundary></ProtectedRoute>}>
               <Route index element={<DashboardPage />} />
               <Route path="events" element={<EventsPage />} />
               <Route path="timeline" element={<TimelinePage />} />
