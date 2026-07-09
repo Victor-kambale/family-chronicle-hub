@@ -1,0 +1,13 @@
+{
+  "name": "FamilyApp — Preserve your family legacy",
+  "short_name": "FamilyApp",
+  "description": "Preserve memories, host events, share videos and earn from every view.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a1208",
+  "theme_color": "#1a1208",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/placeholder.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
