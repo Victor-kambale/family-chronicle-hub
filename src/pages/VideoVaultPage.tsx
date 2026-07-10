@@ -19,37 +19,38 @@ interface VideoRow {
   is_published?: boolean;
 }
 
+// Real, reliably-hosted sample videos (Google's public gtv-videos-bucket + posters via Unsplash)
 const SAMPLE_VIDEOS = [
   {
     id: "sample-1",
     title: "Family Reunion 2026 — Highlights",
-    creator: "demo",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    poster: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1200",
+    creator: "heritage",
+    src: "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    poster: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=1200&q=80&auto=format&fit=crop",
     views: 12453,
   },
   {
     id: "sample-2",
     title: "Heritage Stories — Grandma's Recipes",
-    creator: "demo",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-    poster: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=1200",
+    creator: "kitchen",
+    src: "https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+    poster: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=1200&q=80&auto=format&fit=crop",
     views: 8921,
   },
   {
     id: "sample-3",
     title: "Wedding Day Cinematic Reel",
-    creator: "demo",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-    poster: "https://images.unsplash.com/photo-1519741497674-611481863552?w=1200",
+    creator: "cinema",
+    src: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    poster: "https://images.unsplash.com/photo-1519741497674-611481863552?w=1200&q=80&auto=format&fit=crop",
     views: 24102,
   },
   {
     id: "sample-4",
     title: "Kids First Birthday Compilation",
-    creator: "demo",
-    src: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-    poster: "https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=1200",
+    creator: "family",
+    src: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+    poster: "https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=1200&q=80&auto=format&fit=crop",
     views: 5611,
   },
 ];
