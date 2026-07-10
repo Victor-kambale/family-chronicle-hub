@@ -117,9 +117,18 @@ const VideoPlayer = ({
 
       {/* Error state */}
       {errored && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/80 text-amber-200 text-xs text-center p-4">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 text-amber-200 text-xs text-center p-4">
           <AlertTriangle className="h-6 w-6" />
-          <span>Video unavailable — please retry.</span>
+          <span>Video unavailable.</span>
+          <button
+            onClick={() => {
+              setErrored(false); setLoading(true);
+              const el = ref.current; if (el) { el.load(); }
+            }}
+            className="px-3 py-1.5 rounded-full bg-amber-400/90 text-black text-[11px] font-bold hover:scale-105 transition-transform"
+          >
+            Retry
+          </button>
         </div>
       )}
 
