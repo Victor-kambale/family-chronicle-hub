@@ -7,10 +7,12 @@ import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Cart
 const COLORS = ["hsl(142,71%,45%)", "hsl(217,91%,60%)", "hsl(38,92%,50%)", "hsl(0,84%,60%)", "hsl(280,65%,60%)", "hsl(180,60%,45%)", "hsl(45,93%,47%)"];
 
 const AdminAnalytics = () => {
-  const [data, setData] = useState({ users: 0, events: 0, revenue: 0, transactions: 0, pending: 0, completed: 0 });
+  const [data, setData] = useState({ users: 0, events: 0, revenue: 0, transactions: 0, pending: 0, completed: 0, visitors: 0, uniqueVisitors: 0 });
   const [dailyData, setDailyData] = useState<any[]>([]);
   const [methodData, setMethodData] = useState<any[]>([]);
   const [revenueData, setRevenueData] = useState<any[]>([]);
+  const [trafficData, setTrafficData] = useState<any[]>([]);
+  const [topPages, setTopPages] = useState<{ path: string; count: number }[]>([]);
 
   useEffect(() => {
     const fetchAll = async () => {
