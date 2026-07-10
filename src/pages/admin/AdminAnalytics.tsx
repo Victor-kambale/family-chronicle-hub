@@ -141,6 +141,46 @@ const AdminAnalytics = () => {
         ))}
       </div>
 
+      {/* Traffic (real visitors) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="lg:col-span-2 p-5 rounded-xl bg-card border border-border">
+          <h2 className="text-lg font-semibold text-foreground mb-4">Traffic (30 days)</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <AreaChart data={trafficData}>
+              <defs>
+                <linearGradient id="viewsGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(217,91%,60%)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="hsl(217,91%,60%)" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="visGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(38,92%,50%)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="hsl(38,92%,50%)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} interval="preserveStartEnd" />
+              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+              <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+              <Legend />
+              <Area type="monotone" dataKey="views" name="Page views" stroke="hsl(217,91%,60%)" fill="url(#viewsGrad)" strokeWidth={2} />
+              <Area type="monotone" dataKey="visitors" name="Unique visitors" stroke="hsl(38,92%,50%)" fill="url(#visGrad)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </motion.div>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="p-5 rounded-xl bg-card border border-border">
+          <h2 className="text-lg font-semibold text-foreground mb-4">Top pages</h2>
+          <ul className="space-y-2">
+            {topPages.length === 0 && <li className="text-sm text-muted-foreground">No traffic yet — visit a few pages to seed data.</li>}
+            {topPages.map((p) => (
+              <li key={p.path} className="flex items-center justify-between text-sm border-b border-border/50 pb-1.5 last:border-0">
+                <span className="font-mono text-xs truncate mr-2 text-foreground">{p.path || "/"}</span>
+                <span className="tabular-nums font-semibold text-primary">{p.count}</span>
+              </li>
+            ))}
+          </ul>
+        </motion.div>
+      </div>
+
       {/* Charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Revenue Trend */}
