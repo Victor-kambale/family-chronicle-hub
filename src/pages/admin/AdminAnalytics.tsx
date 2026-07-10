@@ -16,13 +16,17 @@ const AdminAnalytics = () => {
 
   useEffect(() => {
     const fetchAll = async () => {
-      const [profiles, events, txns] = await Promise.all([
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const [profiles, events, txns, views] = await Promise.all([
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("events").select("id", { count: "exact", head: true }),
         supabase.from("transactions").select("*"),
+        (supabase as any).from("page_views").select("path,session_id,created_at").gte("created_at", since).limit(5000),
       ]);
       const allTxns = txns.data ?? [];
       const completedTxns = allTxns.filter((t) => t.status === "completed");
+      const pageViews = (views.data as { path: string; session_id: string | null; created_at: string }[]) ?? [];
+      const uniqueSessions = new Set(pageViews.map(v => v.session_id).filter(Boolean));
 
       setData({
         users: profiles.count ?? 0,
@@ -31,16 +35,20 @@ const AdminAnalytics = () => {
         transactions: allTxns.length,
         pending: allTxns.filter((t) => t.status === "pending" || t.status === "pending_verification").length,
         completed: completedTxns.length,
+        visitors: pageViews.length,
+        uniqueVisitors: uniqueSessions.size,
       });
 
-      // Daily volume (last 30 days)
+      // Daily maps (last 30 days)
       const dailyMap: Record<string, { date: string; volume: number; revenue: number; count: number }> = {};
+      const trafficMap: Record<string, { date: string; views: number; visitors: Set<string> }> = {};
       const now = new Date();
       for (let i = 29; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(d.getDate() - i);
         const key = d.toISOString().slice(0, 10);
         dailyMap[key] = { date: key, volume: 0, revenue: 0, count: 0 };
+        trafficMap[key] = { date: key, views: 0, visitors: new Set() };
       }
       allTxns.forEach((t) => {
         const key = new Date(t.created_at).toISOString().slice(0, 10);
@@ -50,11 +58,29 @@ const AdminAnalytics = () => {
           if (t.status === "completed") dailyMap[key].revenue += Number(t.amount);
         }
       });
+      pageViews.forEach((v) => {
+        const key = new Date(v.created_at).toISOString().slice(0, 10);
+        if (trafficMap[key]) {
+          trafficMap[key].views += 1;
+          if (v.session_id) trafficMap[key].visitors.add(v.session_id);
+        }
+      });
       const daily = Object.values(dailyMap).map(d => ({
         ...d,
         label: new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       }));
       setDailyData(daily);
+      setTrafficData(Object.values(trafficMap).map(t => ({
+        label: new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        views: t.views,
+        visitors: t.visitors.size,
+      })));
+
+      // Top pages
+      const pageMap: Record<string, number> = {};
+      pageViews.forEach(v => { pageMap[v.path] = (pageMap[v.path] || 0) + 1; });
+      setTopPages(Object.entries(pageMap).map(([path, count]) => ({ path, count }))
+        .sort((a, b) => b.count - a.count).slice(0, 8));
 
       // Revenue trend (cumulative)
       let cumulative = 0;
