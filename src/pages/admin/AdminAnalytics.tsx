@@ -104,11 +104,11 @@ const AdminAnalytics = () => {
 
   const metrics = [
     { label: "Total Users", value: data.users, icon: Users, description: "Registered accounts" },
+    { label: "Page Views (30d)", value: data.visitors.toLocaleString(), icon: Activity, description: "Real visitor hits" },
+    { label: "Unique Visitors (30d)", value: data.uniqueVisitors.toLocaleString(), icon: Users, description: "Distinct sessions" },
     { label: "Total Events", value: data.events, icon: Calendar, description: "Created events" },
     { label: "Total Revenue", value: `$${data.revenue.toFixed(2)}`, icon: CreditCard, description: "Completed payments" },
-    { label: "Total Transactions", value: data.transactions, icon: TrendingUp, description: "All transactions" },
-    { label: "Pending", value: data.pending, icon: Activity, description: "Awaiting processing" },
-    { label: "Completed", value: data.completed, icon: ArrowUpRight, description: "Successfully processed" },
+    { label: "Transactions", value: data.transactions, icon: TrendingUp, description: `${data.pending} pending · ${data.completed} completed` },
   ];
 
   return (
