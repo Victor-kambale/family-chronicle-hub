@@ -7,20 +7,26 @@ import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Cart
 const COLORS = ["hsl(142,71%,45%)", "hsl(217,91%,60%)", "hsl(38,92%,50%)", "hsl(0,84%,60%)", "hsl(280,65%,60%)", "hsl(180,60%,45%)", "hsl(45,93%,47%)"];
 
 const AdminAnalytics = () => {
-  const [data, setData] = useState({ users: 0, events: 0, revenue: 0, transactions: 0, pending: 0, completed: 0 });
+  const [data, setData] = useState({ users: 0, events: 0, revenue: 0, transactions: 0, pending: 0, completed: 0, visitors: 0, uniqueVisitors: 0 });
   const [dailyData, setDailyData] = useState<any[]>([]);
   const [methodData, setMethodData] = useState<any[]>([]);
   const [revenueData, setRevenueData] = useState<any[]>([]);
+  const [trafficData, setTrafficData] = useState<any[]>([]);
+  const [topPages, setTopPages] = useState<{ path: string; count: number }[]>([]);
 
   useEffect(() => {
     const fetchAll = async () => {
-      const [profiles, events, txns] = await Promise.all([
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const [profiles, events, txns, views] = await Promise.all([
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("events").select("id", { count: "exact", head: true }),
         supabase.from("transactions").select("*"),
+        (supabase as any).from("page_views").select("path,session_id,created_at").gte("created_at", since).limit(5000),
       ]);
       const allTxns = txns.data ?? [];
       const completedTxns = allTxns.filter((t) => t.status === "completed");
+      const pageViews = (views.data as { path: string; session_id: string | null; created_at: string }[]) ?? [];
+      const uniqueSessions = new Set(pageViews.map(v => v.session_id).filter(Boolean));
 
       setData({
         users: profiles.count ?? 0,
@@ -29,16 +35,20 @@ const AdminAnalytics = () => {
         transactions: allTxns.length,
         pending: allTxns.filter((t) => t.status === "pending" || t.status === "pending_verification").length,
         completed: completedTxns.length,
+        visitors: pageViews.length,
+        uniqueVisitors: uniqueSessions.size,
       });
 
-      // Daily volume (last 30 days)
+      // Daily maps (last 30 days)
       const dailyMap: Record<string, { date: string; volume: number; revenue: number; count: number }> = {};
+      const trafficMap: Record<string, { date: string; views: number; visitors: Set<string> }> = {};
       const now = new Date();
       for (let i = 29; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(d.getDate() - i);
         const key = d.toISOString().slice(0, 10);
         dailyMap[key] = { date: key, volume: 0, revenue: 0, count: 0 };
+        trafficMap[key] = { date: key, views: 0, visitors: new Set() };
       }
       allTxns.forEach((t) => {
         const key = new Date(t.created_at).toISOString().slice(0, 10);
@@ -48,11 +58,29 @@ const AdminAnalytics = () => {
           if (t.status === "completed") dailyMap[key].revenue += Number(t.amount);
         }
       });
+      pageViews.forEach((v) => {
+        const key = new Date(v.created_at).toISOString().slice(0, 10);
+        if (trafficMap[key]) {
+          trafficMap[key].views += 1;
+          if (v.session_id) trafficMap[key].visitors.add(v.session_id);
+        }
+      });
       const daily = Object.values(dailyMap).map(d => ({
         ...d,
         label: new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       }));
       setDailyData(daily);
+      setTrafficData(Object.values(trafficMap).map(t => ({
+        label: new Date(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        views: t.views,
+        visitors: t.visitors.size,
+      })));
+
+      // Top pages
+      const pageMap: Record<string, number> = {};
+      pageViews.forEach(v => { pageMap[v.path] = (pageMap[v.path] || 0) + 1; });
+      setTopPages(Object.entries(pageMap).map(([path, count]) => ({ path, count }))
+        .sort((a, b) => b.count - a.count).slice(0, 8));
 
       // Revenue trend (cumulative)
       let cumulative = 0;
@@ -76,11 +104,11 @@ const AdminAnalytics = () => {
 
   const metrics = [
     { label: "Total Users", value: data.users, icon: Users, description: "Registered accounts" },
+    { label: "Page Views (30d)", value: data.visitors.toLocaleString(), icon: Activity, description: "Real visitor hits" },
+    { label: "Unique Visitors (30d)", value: data.uniqueVisitors.toLocaleString(), icon: Users, description: "Distinct sessions" },
     { label: "Total Events", value: data.events, icon: Calendar, description: "Created events" },
     { label: "Total Revenue", value: `$${data.revenue.toFixed(2)}`, icon: CreditCard, description: "Completed payments" },
-    { label: "Total Transactions", value: data.transactions, icon: TrendingUp, description: "All transactions" },
-    { label: "Pending", value: data.pending, icon: Activity, description: "Awaiting processing" },
-    { label: "Completed", value: data.completed, icon: ArrowUpRight, description: "Successfully processed" },
+    { label: "Transactions", value: data.transactions, icon: TrendingUp, description: `${data.pending} pending · ${data.completed} completed` },
   ];
 
   return (
@@ -111,6 +139,46 @@ const AdminAnalytics = () => {
             <p className="text-xs text-muted-foreground/60 mt-1">{m.description}</p>
           </motion.div>
         ))}
+      </div>
+
+      {/* Traffic (real visitors) */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="lg:col-span-2 p-5 rounded-xl bg-card border border-border">
+          <h2 className="text-lg font-semibold text-foreground mb-4">Traffic (30 days)</h2>
+          <ResponsiveContainer width="100%" height={260}>
+            <AreaChart data={trafficData}>
+              <defs>
+                <linearGradient id="viewsGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(217,91%,60%)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="hsl(217,91%,60%)" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="visGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(38,92%,50%)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="hsl(38,92%,50%)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} interval="preserveStartEnd" />
+              <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+              <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+              <Legend />
+              <Area type="monotone" dataKey="views" name="Page views" stroke="hsl(217,91%,60%)" fill="url(#viewsGrad)" strokeWidth={2} />
+              <Area type="monotone" dataKey="visitors" name="Unique visitors" stroke="hsl(38,92%,50%)" fill="url(#visGrad)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </motion.div>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="p-5 rounded-xl bg-card border border-border">
+          <h2 className="text-lg font-semibold text-foreground mb-4">Top pages</h2>
+          <ul className="space-y-2">
+            {topPages.length === 0 && <li className="text-sm text-muted-foreground">No traffic yet — visit a few pages to seed data.</li>}
+            {topPages.map((p) => (
+              <li key={p.path} className="flex items-center justify-between text-sm border-b border-border/50 pb-1.5 last:border-0">
+                <span className="font-mono text-xs truncate mr-2 text-foreground">{p.path || "/"}</span>
+                <span className="tabular-nums font-semibold text-primary">{p.count}</span>
+              </li>
+            ))}
+          </ul>
+        </motion.div>
       </div>
 
       {/* Charts row */}
