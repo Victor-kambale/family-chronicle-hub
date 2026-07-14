@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import VideoPlayer from "@/components/VideoPlayer";
 import CreatorUploadDialog from "@/components/CreatorUploadDialog";
 import { Badge } from "@/components/ui/badge";
+import AdSlot from "@/components/ads/AdSlot";
 
 interface VideoRow {
   id: string;
@@ -142,6 +143,9 @@ const VideoVaultPage = () => {
           </div>
         </div>
       </div>
+
+      <AdSlot slug="video-vault-side" className="max-w-2xl" />
+
 
       {/* Featured grid */}
       <div>
