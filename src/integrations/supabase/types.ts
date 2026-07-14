@@ -44,6 +44,155 @@ export type Database = {
         }
         Relationships: []
       }
+      ad_creatives: {
+        Row: {
+          body: string | null
+          country_codes: string[]
+          country_tier: string
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          slot_id: string
+          starts_at: string | null
+          target_url: string
+          title: string
+          updated_at: string
+          weight: number
+        }
+        Insert: {
+          body?: string | null
+          country_codes?: string[]
+          country_tier?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          slot_id: string
+          starts_at?: string | null
+          target_url: string
+          title: string
+          updated_at?: string
+          weight?: number
+        }
+        Update: {
+          body?: string | null
+          country_codes?: string[]
+          country_tier?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          slot_id?: string
+          starts_at?: string | null
+          target_url?: string
+          title?: string
+          updated_at?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_creatives_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "ad_slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_events: {
+        Row: {
+          country_code: string | null
+          created_at: string
+          creative_id: string
+          event_type: string
+          id: string
+          path: string | null
+          session_id: string | null
+          slot_id: string
+          viewer_id: string | null
+        }
+        Insert: {
+          country_code?: string | null
+          created_at?: string
+          creative_id: string
+          event_type: string
+          id?: string
+          path?: string | null
+          session_id?: string | null
+          slot_id: string
+          viewer_id?: string | null
+        }
+        Update: {
+          country_code?: string | null
+          created_at?: string
+          creative_id?: string
+          event_type?: string
+          id?: string
+          path?: string | null
+          session_id?: string | null
+          slot_id?: string
+          viewer_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_events_creative_id_fkey"
+            columns: ["creative_id"]
+            isOneToOne: false
+            referencedRelation: "ad_creatives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_events_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "ad_slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_slots: {
+        Row: {
+          created_at: string
+          description: string | null
+          height: number | null
+          id: string
+          is_active: boolean
+          name: string
+          slug: string
+          updated_at: string
+          width: number | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          height?: number | null
+          id?: string
+          is_active?: boolean
+          name: string
+          slug: string
+          updated_at?: string
+          width?: number | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          height?: number | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          slug?: string
+          updated_at?: string
+          width?: number | null
+        }
+        Relationships: []
+      }
       admin_saved_views: {
         Row: {
           created_at: string
