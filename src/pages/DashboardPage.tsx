@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import CreatorWallet from "@/components/CreatorWallet";
+import AdSlot from "@/components/ads/AdSlot";
 
 const stats = [
   { label: "Family Members", value: "24", change: "+3 this month", icon: Users },
@@ -27,6 +28,7 @@ const DashboardPage = () => {
 
   return (
     <div className="space-y-6 md:space-y-8">
+      <AdSlot slug="dashboard-top" />
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-foreground truncate">Welcome back, {displayName}</h1>

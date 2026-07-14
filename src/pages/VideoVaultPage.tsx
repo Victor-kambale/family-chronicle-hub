@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import VideoPlayer from "@/components/VideoPlayer";
 import CreatorUploadDialog from "@/components/CreatorUploadDialog";
 import { Badge } from "@/components/ui/badge";
+import AdSlot from "@/components/ads/AdSlot";
 
 interface VideoRow {
   id: string;
