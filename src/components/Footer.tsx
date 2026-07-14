@@ -17,16 +17,16 @@ const Footer = () => {
           </div>
 
           {[
-            { title: "Platform", links: ["Features", "Pricing", "Security", "Integrations"] },
-            { title: "Community", links: ["Stories", "Forums", "Events", "Blog"] },
-            { title: "Support", links: ["Help Center", "Contact", "Privacy", "Terms"] },
+            { title: "Platform", links: [{ label: "Features", to: "/#features" }, { label: "Pricing", to: "/#pricing" }, { label: "Videos", to: "/dashboard/videos" }] },
+            { title: "Community", links: [{ label: "Events", to: "/dashboard/events" }, { label: "Timeline", to: "/dashboard/timeline" }, { label: "Sign in", to: "/auth" }] },
+            { title: "Legal", links: [{ label: "Terms of Service", to: "/legal/terms" }, { label: "Privacy Policy", to: "/legal/privacy" }, { label: "Cookies", to: "/legal/cookies" }, { label: "DMCA", to: "/legal/dmca" }, { label: "Payout Terms", to: "/legal/payouts" }] },
           ].map((col) => (
             <div key={col.title}>
               <h4 className="font-display font-semibold text-background mb-4">{col.title}</h4>
               <ul className="space-y-2">
                 {col.links.map((link) => (
-                  <li key={link}>
-                    <a href="#" className="text-sm text-background/50 hover:text-background transition-colors">{link}</a>
+                  <li key={link.label}>
+                    <Link to={link.to} className="text-sm text-background/50 hover:text-background transition-colors">{link.label}</Link>
                   </li>
                 ))}
               </ul>

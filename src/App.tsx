@@ -32,6 +32,12 @@ import CheckoutPage from "./pages/CheckoutPage";
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import AdminVerifyPage from "./pages/AdminVerifyPage";
 import ReceiptPage from "./pages/ReceiptPage";
+import LegalLayout from "./pages/legal/LegalLayout";
+import Terms from "./pages/legal/Terms";
+import Privacy from "./pages/legal/Privacy";
+import CookiesPage from "./pages/legal/Cookies";
+import DMCA from "./pages/legal/DMCA";
+import Payouts from "./pages/legal/Payouts";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +53,14 @@ const App = () => (
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/admin-verify" element={<AdminVerifyPage />} />
+            <Route path="/legal" element={<LegalLayout />}>
+              <Route index element={<Terms />} />
+              <Route path="terms" element={<Terms />} />
+              <Route path="privacy" element={<Privacy />} />
+              <Route path="cookies" element={<CookiesPage />} />
+              <Route path="dmca" element={<DMCA />} />
+              <Route path="payouts" element={<Payouts />} />
+            </Route>
             <Route path="/checkout" element={<ProtectedRoute><CheckoutPage /></ProtectedRoute>} />
             <Route path="/receipt/:id" element={<ProtectedRoute><ReceiptPage /></ProtectedRoute>} />
             <Route path="/payment-success" element={<ProtectedRoute><PaymentSuccessPage /></ProtectedRoute>} />
