@@ -144,6 +144,9 @@ const VideoVaultPage = () => {
         </div>
       </div>
 
+      <AdSlot slug="video-vault-side" className="max-w-2xl" />
+
+
       {/* Featured grid */}
       <div>
         <div className="flex items-end justify-between mb-4">
