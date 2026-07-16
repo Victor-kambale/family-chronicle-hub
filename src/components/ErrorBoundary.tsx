@@ -27,6 +27,23 @@ class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     // eslint-disable-next-line no-console
     console.error(`[ErrorBoundary${this.props.scope ? `:${this.props.scope}` : ""}]`, error, info);
+    // Best-effort remote log — never throw from the boundary itself.
+    try {
+      import("@/integrations/supabase/client").then(async ({ supabase }) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        let session_id: string | null = null;
+        try { session_id = sessionStorage.getItem("fa_session_id"); } catch { /* ignore */ }
+        await (supabase as any).from("client_errors").insert({
+          user_id: user?.id ?? null,
+          session_id,
+          scope: this.props.scope ?? null,
+          message: (error?.message ?? "Unknown error").slice(0, 2000),
+          stack: (error?.stack ?? info?.componentStack ?? "").slice(0, 4000),
+          path: typeof window !== "undefined" ? window.location.pathname : null,
+          user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
+        });
+      });
+    } catch { /* swallow */ }
   }
 
   reset = () => this.setState({ error: null });
