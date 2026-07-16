@@ -28,6 +28,7 @@ const adminNavItems = [
   { to: "/admin/audit-log", icon: ScrollText, label: "Audit Log" },
   { to: "/admin/videos", icon: Video, label: "Videos" },
   { to: "/admin/ads", icon: Megaphone, label: "Ads" },
+  { to: "/admin/errors", icon: AlertTriangle, label: "Errors" },
 ];
 
 const AdminLayoutInner = () => {

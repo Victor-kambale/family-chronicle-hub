@@ -29,6 +29,7 @@ import AdminPaymentMethods from "./pages/admin/AdminPaymentMethods";
 import AdminRefundLog from "./pages/admin/AdminRefundLog";
 import AdminAuditLog from "./pages/admin/AdminAuditLog";
 import AdminAds from "./pages/admin/AdminAds";
+import AdminErrors from "./pages/admin/AdminErrors";
 import CheckoutPage from "./pages/CheckoutPage";
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import AdminVerifyPage from "./pages/AdminVerifyPage";
@@ -85,6 +86,7 @@ const App = () => (
               <Route path="audit-log" element={<AdminAuditLog />} />
               <Route path="videos" element={<AdminVideos />} />
               <Route path="ads" element={<AdminAds />} />
+              <Route path="errors" element={<AdminErrors />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

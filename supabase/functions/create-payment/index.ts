@@ -24,6 +24,20 @@ serve(async (req) => {
     const user = data.user;
     if (!user?.email) throw new Error("User not authenticated");
 
+    // Rate limit: max 10 checkout attempts per user per minute.
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    );
+    const { data: allowed } = await admin.rpc("check_rate_limit", {
+      _bucket: "create-payment", _key: user.id, _max: 10, _window_seconds: 60,
+    });
+    if (allowed === false) {
+      return new Response(JSON.stringify({ error: "Too many requests. Please wait a minute." }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 429,
+      });
+    }
+
     const { amount, type, title } = await req.json();
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
