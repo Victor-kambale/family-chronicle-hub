@@ -7,6 +7,7 @@ import {
 import { useState } from "react";
 import MobileBottomNav from "./MobileBottomNav";
 import { useAuth } from "@/hooks/useAuth";
+import NotificationsBell from "./social/NotificationsBell";
 
 const navItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -102,6 +103,7 @@ const AppLayout = () => {
             <Menu className="h-5 w-5" />
           </button>
           <div className="flex-1" />
+          <NotificationsBell />
         </header>
         <main className="relative flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-24 md:pb-6 bg-aurora-warm">
           <div className="absolute inset-0 bg-grid-soft opacity-25 pointer-events-none" />

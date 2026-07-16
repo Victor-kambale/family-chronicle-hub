@@ -7,6 +7,8 @@ import VideoPlayer from "@/components/VideoPlayer";
 import CreatorUploadDialog from "@/components/CreatorUploadDialog";
 import { Badge } from "@/components/ui/badge";
 import AdSlot from "@/components/ads/AdSlot";
+import CommentsPanel from "@/components/social/CommentsPanel";
+import FollowButton from "@/components/social/FollowButton";
 
 interface VideoRow {
   id: string;
@@ -219,6 +221,7 @@ const VideoVaultPage = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
+                className="space-y-2"
               >
                 <VideoPlayer
                   videoId={v.id}
@@ -226,6 +229,11 @@ const VideoVaultPage = () => {
                   title={v.title}
                   initialViews={v.view_count}
                 />
+                <div className="flex items-center justify-between px-1">
+                  <FollowButton targetUserId={v.creator_id} />
+                  <span className="text-[11px] text-muted-foreground font-mono">{v.view_count.toLocaleString()} views</span>
+                </div>
+                <CommentsPanel videoId={v.id} compact />
               </motion.div>
             ))}
           </div>
