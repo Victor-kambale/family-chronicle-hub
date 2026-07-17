@@ -2,7 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, BookOpen, Video,
   MessageCircle, CreditCard, BarChart3, TreePine, Settings,
-  Heart, ChevronLeft, Menu
+  Heart, ChevronLeft, Menu, Activity
 } from "lucide-react";
 import { useState } from "react";
 import MobileBottomNav from "./MobileBottomNav";
@@ -16,6 +16,7 @@ const navItems = [
   { to: "/dashboard/family", icon: TreePine, label: "Family Tree" },
   { to: "/dashboard/videos", icon: Video, label: "Videos & Blog" },
   { to: "/dashboard/messages", icon: MessageCircle, label: "Messages" },
+  { to: "/dashboard/activity", icon: Activity, label: "Activity" },
   { to: "/dashboard/members", icon: Users, label: "Members" },
   { to: "/dashboard/payments", icon: CreditCard, label: "Payments" },
   { to: "/dashboard/analytics", icon: BarChart3, label: "Analytics" },

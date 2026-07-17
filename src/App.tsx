@@ -17,6 +17,8 @@ import EventsPage from "./pages/EventsPage";
 import TimelinePage from "./pages/TimelinePage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import VideoVaultPage from "./pages/VideoVaultPage";
+import MessagesPage from "./pages/MessagesPage";
+import ActivityPage from "./pages/ActivityPage";
 import AdminOverview from "./pages/admin/AdminOverview";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminEvents from "./pages/admin/AdminEvents";
@@ -72,6 +74,8 @@ const App = () => (
               <Route path="timeline" element={<TimelinePage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="videos" element={<VideoVaultPage />} />
+              <Route path="messages" element={<MessagesPage />} />
+              <Route path="activity" element={<ActivityPage />} />
             </Route>
             <Route path="/admin" element={<ProtectedRoute requireAdmin><ErrorBoundary scope="Admin"><AdminLayout /></ErrorBoundary></ProtectedRoute>}>
               <Route index element={<AdminOverview />} />
