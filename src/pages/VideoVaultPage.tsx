@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import AdSlot from "@/components/ads/AdSlot";
 import CommentsPanel from "@/components/social/CommentsPanel";
 import FollowButton from "@/components/social/FollowButton";
+import LikeButton from "@/components/social/LikeButton";
 
 interface VideoRow {
   id: string;
@@ -229,9 +230,12 @@ const VideoVaultPage = () => {
                   title={v.title}
                   initialViews={v.view_count}
                 />
-                <div className="flex items-center justify-between px-1">
+                <div className="flex items-center justify-between px-1 gap-2">
                   <FollowButton targetUserId={v.creator_id} />
-                  <span className="text-[11px] text-muted-foreground font-mono">{v.view_count.toLocaleString()} views</span>
+                  <div className="flex items-center gap-2">
+                    <LikeButton videoId={v.id} />
+                    <span className="text-[11px] text-muted-foreground font-mono">{v.view_count.toLocaleString()} views</span>
+                  </div>
                 </div>
                 <CommentsPanel videoId={v.id} compact />
               </motion.div>
