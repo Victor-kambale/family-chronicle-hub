@@ -19,6 +19,10 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 import VideoVaultPage from "./pages/VideoVaultPage";
 import MessagesPage from "./pages/MessagesPage";
 import ActivityPage from "./pages/ActivityPage";
+import MembersPage from "./pages/MembersPage";
+import PaymentsPage from "./pages/PaymentsPage";
+import SettingsPage from "./pages/SettingsPage";
+import FamilyPage from "./pages/FamilyPage";
 import AdminOverview from "./pages/admin/AdminOverview";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminEvents from "./pages/admin/AdminEvents";
@@ -76,6 +80,11 @@ const App = () => (
               <Route path="videos" element={<VideoVaultPage />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="activity" element={<ActivityPage />} />
+              <Route path="family" element={<FamilyPage />} />
+              <Route path="members" element={<MembersPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
             <Route path="/admin" element={<ProtectedRoute requireAdmin><ErrorBoundary scope="Admin"><AdminLayout /></ErrorBoundary></ProtectedRoute>}>
               <Route index element={<AdminOverview />} />
