@@ -299,77 +299,56 @@
 .tilt-3d { transition: transform 0.5s cubic-bezier(.2,.8,.2,1); transform-style: preserve-3d; }
 .tilt-3d:hover { transform: perspective(1000px) rotateX(4deg) rotateY(-6deg) translateZ(10px); }
 
-/* ===== Premium animated mesh/aurora backgrounds ===== */
-@keyframes aurora-drift {
-  0%   { transform: translate3d(0,0,0) scale(1); }
-  33%  { transform: translate3d(4%,-3%,0) scale(1.08); }
-  66%  { transform: translate3d(-3%,4%,0) scale(1.05); }
-  100% { transform: translate3d(0,0,0) scale(1); }
-}
-@keyframes blob-orbit {
-  0%   { transform: translate(0,0) scale(1); }
-  25%  { transform: translate(40px,-30px) scale(1.1); }
-  50%  { transform: translate(-30px,40px) scale(0.95); }
-  75%  { transform: translate(30px,30px) scale(1.05); }
-  100% { transform: translate(0,0) scale(1); }
-}
-@keyframes hue-shift {
-  0%,100% { filter: hue-rotate(0deg); }
-  50%     { filter: hue-rotate(25deg); }
-}
+/* ===== Premium STATIC mesh backgrounds =====
+   Note: the previous drifting/hue-shifting aurora + orbiting blob animations
+   were removed on purpose — constant background motion was distracting.
+   Backgrounds are now calm and static on every layout & platform. */
 
-/* Warm heritage aurora — for landing/hero */
+/* Warm heritage mesh — for landing/hero */
 .bg-aurora-warm {
   position: relative;
   background:
-    radial-gradient(60% 50% at 15% 20%, hsl(32 90% 60% / 0.45), transparent 60%),
-    radial-gradient(50% 45% at 85% 10%, hsl(18 85% 58% / 0.40), transparent 60%),
-    radial-gradient(55% 50% at 50% 95%, hsl(45 95% 62% / 0.35), transparent 65%),
-    linear-gradient(160deg, hsl(40 33% 97%) 0%, hsl(35 40% 92%) 50%, hsl(32 50% 86%) 100%);
-  background-size: 200% 200%, 200% 200%, 200% 200%, 100% 100%;
-  animation: aurora-drift 18s ease-in-out infinite, hue-shift 22s ease-in-out infinite;
+    radial-gradient(60% 50% at 15% 20%, hsl(32 90% 60% / 0.30), transparent 60%),
+    radial-gradient(50% 45% at 85% 10%, hsl(18 85% 58% / 0.26), transparent 60%),
+    radial-gradient(55% 50% at 50% 95%, hsl(45 95% 62% / 0.22), transparent 65%),
+    linear-gradient(160deg, hsl(40 33% 97%) 0%, hsl(35 40% 93%) 50%, hsl(32 50% 88%) 100%);
 }
 .dark .bg-aurora-warm {
   background:
-    radial-gradient(60% 50% at 15% 20%, hsl(32 90% 45% / 0.35), transparent 60%),
-    radial-gradient(50% 45% at 85% 10%, hsl(18 85% 45% / 0.30), transparent 60%),
-    radial-gradient(55% 50% at 50% 95%, hsl(45 95% 50% / 0.25), transparent 65%),
+    radial-gradient(60% 50% at 15% 20%, hsl(32 90% 45% / 0.30), transparent 60%),
+    radial-gradient(50% 45% at 85% 10%, hsl(18 85% 45% / 0.26), transparent 60%),
+    radial-gradient(55% 50% at 50% 95%, hsl(45 95% 50% / 0.20), transparent 65%),
     linear-gradient(160deg, hsl(25 30% 8%) 0%, hsl(25 30% 6%) 100%);
 }
 
-/* Gold-noir aurora — for dashboards/admin */
+/* Gold-noir mesh — for dashboards/admin */
 .bg-aurora-gold {
   background:
-    radial-gradient(45% 40% at 10% 15%, hsl(45 100% 55% / 0.20), transparent 60%),
-    radial-gradient(50% 45% at 90% 20%, hsl(35 95% 50% / 0.18), transparent 60%),
-    radial-gradient(55% 50% at 50% 100%, hsl(18 80% 55% / 0.15), transparent 65%),
+    radial-gradient(45% 40% at 10% 15%, hsl(45 100% 55% / 0.16), transparent 60%),
+    radial-gradient(50% 45% at 90% 20%, hsl(35 95% 50% / 0.14), transparent 60%),
+    radial-gradient(55% 50% at 50% 100%, hsl(18 80% 55% / 0.12), transparent 65%),
     linear-gradient(160deg, hsl(222 47% 7%) 0%, hsl(222 41% 10%) 50%, hsl(222 47% 6%) 100%);
-  background-size: 200% 200%, 200% 200%, 200% 200%, 100% 100%;
-  animation: aurora-drift 22s ease-in-out infinite;
 }
 
-/* Floating blobs overlay */
+/* Static soft glow accents (previously animated blobs) */
 .bg-blobs::before,
 .bg-blobs::after {
   content: "";
   position: absolute;
-  inset: auto;
-  width: 32rem; height: 32rem;
+  width: 28rem; height: 28rem;
   border-radius: 9999px;
-  filter: blur(80px);
-  opacity: 0.55;
+  filter: blur(90px);
+  opacity: 0.35;
   pointer-events: none;
   z-index: 0;
 }
 .bg-blobs::before {
   top: -8rem; left: -6rem;
-  background: radial-gradient(circle, hsl(32 90% 60% / 0.7), transparent 70%);
-  animation: blob-orbit 16s ease-in-out infinite;
+  background: radial-gradient(circle, hsl(32 90% 60% / 0.55), transparent 70%);
 }
 .bg-blobs::after {
   bottom: -10rem; right: -8rem;
-  background: radial-gradient(circle, hsl(18 85% 58% / 0.65), transparent 70%);
-  animation: blob-orbit 20s ease-in-out infinite reverse;
+  background: radial-gradient(circle, hsl(18 85% 58% / 0.5), transparent 70%);
 }
 
 /* Conic gradient ring — section dividers / cards */
