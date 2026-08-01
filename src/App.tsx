@@ -80,6 +80,11 @@ const App = () => (
               <Route path="videos" element={<VideoVaultPage />} />
               <Route path="messages" element={<MessagesPage />} />
               <Route path="activity" element={<ActivityPage />} />
+              <Route path="family" element={<FamilyPage />} />
+              <Route path="members" element={<MembersPage />} />
+              <Route path="payments" element={<PaymentsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
             <Route path="/admin" element={<ProtectedRoute requireAdmin><ErrorBoundary scope="Admin"><AdminLayout /></ErrorBoundary></ProtectedRoute>}>
               <Route index element={<AdminOverview />} />
