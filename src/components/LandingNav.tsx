@@ -1,8 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Heart, Menu, X, LogOut, Shield } from "lucide-react";
-import { useState } from "react";
+import {
+  Heart, Menu, X, LogOut, Shield, Sparkles, BookOpen, Calendar,
+  Video, MessageCircle, CreditCard, BarChart3, TreePine, Tag,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+
 
 const LandingNav = () => {
   const [open, setOpen] = useState(false);
