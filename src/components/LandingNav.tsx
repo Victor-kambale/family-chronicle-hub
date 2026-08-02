@@ -91,7 +91,7 @@ const LandingNav = () => {
       <div
         aria-hidden={!open}
         onClick={() => setOpen(false)}
-        className={`md:hidden fixed inset-0 top-16 bg-foreground/40 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`md:hidden fixed inset-0 top-16 z-40 bg-foreground/40 backdrop-blur-sm transition-opacity duration-300 ${
           open ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       />
@@ -99,7 +99,7 @@ const LandingNav = () => {
         role="dialog"
         aria-label="Main menu"
         aria-hidden={!open}
-        className={`md:hidden fixed left-0 top-16 bottom-0 w-[86%] max-w-xs bg-card border-r border-border shadow-2xl overflow-y-auto transition-transform duration-300 ease-out ${
+        className={`md:hidden fixed left-0 top-16 bottom-0 z-[60] w-[86%] max-w-xs bg-card border-r border-border shadow-2xl overflow-y-auto transition-transform duration-300 ease-out ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
