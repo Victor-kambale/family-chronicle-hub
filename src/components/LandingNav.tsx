@@ -169,8 +169,8 @@ const LandingNav = () => {
           </div>
         </div>
       </aside>
+    </>
 
-    </nav>
   );
 };
 
