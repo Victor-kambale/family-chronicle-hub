@@ -84,8 +84,10 @@ const LandingNav = () => {
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
       </div>
+    </nav>
 
       {/* Left slide-in drawer */}
+
       <div
         aria-hidden={!open}
         onClick={() => setOpen(false)}
