@@ -7,6 +7,16 @@ import {
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 
+const quickLinks = [
+  { to: "/dashboard/timeline", icon: BookOpen, label: "Timeline" },
+  { to: "/dashboard/events", icon: Calendar, label: "Events" },
+  { to: "/dashboard/videos", icon: Video, label: "Videos" },
+  { to: "/dashboard/family", icon: TreePine, label: "Family Tree" },
+  { to: "/dashboard/messages", icon: MessageCircle, label: "Messages" },
+  { to: "/dashboard/payments", icon: CreditCard, label: "Payments" },
+  { to: "/dashboard/analytics", icon: BarChart3, label: "Analytics" },
+  { to: "/legal/terms", icon: Tag, label: "Legal" },
+];
 
 const LandingNav = () => {
   const [open, setOpen] = useState(false);
@@ -16,10 +26,17 @@ const LandingNav = () => {
   const ctaHref = user ? "/dashboard" : "/auth";
   const ctaLabel = user ? "Open dashboard" : "Get Started";
 
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
+
   const handleSignOut = async () => {
+    setOpen(false);
     await signOut();
     navigate("/", { replace: true });
   };
+
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
