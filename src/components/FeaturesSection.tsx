@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import {
   Users, Calendar, BookOpen, Video, MessageCircle, Shield,
-  CreditCard, BarChart3, TreePine, Bell, Megaphone, Heart
+  CreditCard, BarChart3, TreePine, Bell, Megaphone, Heart, MessagesSquare
 } from "lucide-react";
 
 type Feature = {
@@ -17,16 +17,18 @@ const features: Feature[] = [
   { icon: Users, title: "Family Profiles", desc: "Member profiles with names, bios, avatars and contact details.", to: "/dashboard/members" },
   { icon: BookOpen, title: "Life Timeline", desc: "Post milestones and stories chronologically with rich text.", to: "/dashboard/timeline" },
   { icon: Calendar, title: "Event Management", desc: "Create reunions and gatherings with RSVP tracking and capacity limits.", to: "/dashboard/events" },
+  { icon: MessagesSquare, title: "Discussion Boards", desc: "Five family boards with threads, replies, pinning and moderation.", to: "/dashboard/forum" },
   { icon: Video, title: "Video Publishing", desc: "Upload videos, gather views, likes and comments, and earn per view.", to: "/dashboard/videos" },
   { icon: MessageCircle, title: "Private Messaging", desc: "Direct messages between members with read receipts in real time.", to: "/dashboard/messages" },
   { icon: CreditCard, title: "Payments & Donations", desc: "Card, PayPal, mobile money, bank and QR checkout with receipts.", to: "/checkout" },
   { icon: BarChart3, title: "Analytics Dashboard", desc: "Real visitor, view and revenue analytics — no sample data.", to: "/dashboard/analytics" },
   { icon: TreePine, title: "Family Directory", desc: "Browse and follow relatives. Visual tree mapping is in progress.", to: "/dashboard/family", soon: true },
   { icon: Shield, title: "Security & Roles", desc: "Row-level security, protected routes and admin/moderator roles." },
-  { icon: Bell, title: "Smart Notifications", desc: "Live alerts for follows, likes, comments and new messages.", to: "/dashboard/activity" },
+  { icon: Bell, title: "Smart Notifications", desc: "Live alerts for follows, likes, comments, replies and new messages.", to: "/dashboard/activity" },
   { icon: Megaphone, title: "Creator Earnings", desc: "Per-view earnings ledger with withdrawal requests and admin payouts.", to: "/dashboard/payments" },
   { icon: Heart, title: "Legacy Archive", desc: "Media vault with private storage so memories outlive the moment.", to: "/dashboard/videos" },
 ];
+
 
 const container = {
   hidden: {},

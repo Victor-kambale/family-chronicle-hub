@@ -2,7 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import {
   LayoutDashboard, Users, Calendar, BookOpen, Video,
   MessageCircle, CreditCard, BarChart3, TreePine, Settings,
-  Heart, ChevronLeft, Menu, Activity
+  Heart, ChevronLeft, Menu, Activity, MessagesSquare
 } from "lucide-react";
 import { useState } from "react";
 import MobileBottomNav from "./MobileBottomNav";
@@ -13,6 +13,7 @@ const navItems = [
   { to: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { to: "/dashboard/timeline", icon: BookOpen, label: "Timeline" },
   { to: "/dashboard/events", icon: Calendar, label: "Events" },
+  { to: "/dashboard/forum", icon: MessagesSquare, label: "Discussions" },
   { to: "/dashboard/family", icon: TreePine, label: "Family Tree" },
   { to: "/dashboard/videos", icon: Video, label: "Videos & Blog" },
   { to: "/dashboard/messages", icon: MessageCircle, label: "Messages" },
@@ -22,6 +23,7 @@ const navItems = [
   { to: "/dashboard/analytics", icon: BarChart3, label: "Analytics" },
   { to: "/dashboard/settings", icon: Settings, label: "Settings" },
 ];
+
 
 const AppLayout = () => {
   const [collapsed, setCollapsed] = useState(false);

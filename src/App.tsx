@@ -23,6 +23,7 @@ import MembersPage from "./pages/MembersPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FamilyPage from "./pages/FamilyPage";
+import ForumPage from "./pages/ForumPage";
 import AdminOverview from "./pages/admin/AdminOverview";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminEvents from "./pages/admin/AdminEvents";
@@ -81,7 +82,9 @@ const App = () => (
               <Route path="messages" element={<MessagesPage />} />
               <Route path="activity" element={<ActivityPage />} />
               <Route path="family" element={<FamilyPage />} />
+              <Route path="forum" element={<ForumPage />} />
               <Route path="members" element={<MembersPage />} />
+
               <Route path="payments" element={<PaymentsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<NotFound />} />
