@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   Heart, Menu, X, LogOut, Shield, Sparkles, BookOpen, Calendar,
-  Video, MessageCircle, CreditCard, BarChart3, TreePine, Tag,
+  Video, MessageCircle, CreditCard, BarChart3, TreePine, Tag, MessagesSquare,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 const quickLinks = [
   { to: "/dashboard/timeline", icon: BookOpen, label: "Timeline" },
   { to: "/dashboard/events", icon: Calendar, label: "Events" },
+  { to: "/dashboard/forum", icon: MessagesSquare, label: "Discussions" },
   { to: "/dashboard/videos", icon: Video, label: "Videos" },
   { to: "/dashboard/family", icon: TreePine, label: "Family Tree" },
   { to: "/dashboard/messages", icon: MessageCircle, label: "Messages" },
@@ -17,6 +18,7 @@ const quickLinks = [
   { to: "/dashboard/analytics", icon: BarChart3, label: "Analytics" },
   { to: "/legal/terms", icon: Tag, label: "Legal" },
 ];
+
 
 const LandingNav = () => {
   const [open, setOpen] = useState(false);

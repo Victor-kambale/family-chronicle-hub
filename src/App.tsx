@@ -82,7 +82,9 @@ const App = () => (
               <Route path="messages" element={<MessagesPage />} />
               <Route path="activity" element={<ActivityPage />} />
               <Route path="family" element={<FamilyPage />} />
+              <Route path="forum" element={<ForumPage />} />
               <Route path="members" element={<MembersPage />} />
+
               <Route path="payments" element={<PaymentsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<NotFound />} />
